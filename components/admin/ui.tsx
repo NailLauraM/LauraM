@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { useScrollLock } from "@/lib/useScrollLock";
 import { brToIso, isoToBr, maskDate, maskMoney, maskPhone, maskPhoneIntl } from "@/lib/mask";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -93,6 +94,7 @@ export function Empty({ children }: { children: React.ReactNode }) {
 }
 
 export function Sheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode }) {
+  useScrollLock(open);
   return (
     <AnimatePresence>
       {open && (
@@ -119,6 +121,7 @@ export type ConfirmState = { title: string; text?: string; label?: string; onYes
 /** Pop-up de confirmação para exclusões. Uso: const [ask, node] = useConfirm(); ask({ title, onYes }); e renderize {node}. */
 export function useConfirm(): [(c: NonNullable<ConfirmState>) => void, React.ReactNode] {
   const [c, setC] = useState<ConfirmState>(null);
+  useScrollLock(!!c);
   const node = (
     <AnimatePresence>
       {c && (

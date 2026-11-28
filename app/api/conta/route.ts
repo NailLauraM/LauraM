@@ -1,5 +1,6 @@
 import { err, json } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
+import { campoDuplicado, emailEmUso, MSG_EMAIL_DUPLICADO } from "@/lib/server/clientes";
 import { lerCores } from "@/lib/cartela";
 import { contaLogada, cookieDe } from "@/lib/server/conta";
 
@@ -19,9 +20,10 @@ export async function PUT(req: Request) {
   let b: Record<string, unknown>;
   try { b = await req.json(); } catch { return err("Dados inválidos."); }
   const nome = String(b.nome ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
-  const email = String(b.email ?? "").trim().slice(0, 160);
+  const email = String(b.email ?? "").trim().toLowerCase().slice(0, 160);
   if (nome.length < 3) return err("Informe o nome completo.");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return err("Informe um e-mail válido.");
+  if (await emailEmUso(email, c.row.id)) return err(MSG_EMAIL_DUPLICADO, 409);
   const novo: Record<string, unknown> = { ...c.row.data, nome, email };
   for (const k of TEXTOS) if (typeof b[k] === "string") novo[k] = (b[k] as string).trim().slice(0, 500);
   if ("coresCartela" in b) novo.coresCartela = lerCores(b.coresCartela);
@@ -33,6 +35,6 @@ export async function PUT(req: Request) {
     novo.anamnese = an;
   }
   const { error } = await db().from("records").update({ data: novo }).eq("collection", "clientes").eq("id", c.row.id);
-  if (error) return err("Não foi possível salvar.", 500);
+  if (error) return campoDuplicado(error) === "email" ? err(MSG_EMAIL_DUPLICADO, 409) : err("Não foi possível salvar.", 500);
   return json({ ok: true, cadastro: { ...novo, perfil: c.row.perfil } }, { cookie: cookieDe(c.s, nome) });
 }

@@ -5,7 +5,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CheckIcon, CloseIcon, UserPlusIcon } from "./Icons";
 import { maskPhone } from "@/lib/mask";
 import { DateField } from "./admin/ui";
-import { type Client, getSession, onlyDigits, saveClient, updateClient } from "@/lib/auth";
+import { useScrollLock } from "@/lib/useScrollLock";
+import { type Client, getSession, onlyDigits, emailDisponivel, saveClient, updateClient } from "@/lib/auth";
 import { refreshData } from "@/lib/data";
 import CoresPreferidas from "./CoresPreferidas";
 import { lerCores } from "@/lib/cartela";
@@ -70,7 +71,7 @@ const initial = {
   medicamentoQual: "", alergias: "", outras: "",
 };
 
-export default function SignupModal({ open, onClose, adminMode, edit, onSaved }: { open: boolean; onClose: () => void; adminMode?: boolean; edit?: Client | null; onSaved?: (oldWhats: string, c: Client) => void }) {
+export default function SignupModal({ open, onClose, adminMode, edit, onSaved, onLogin }: { onLogin?: () => void; open: boolean; onClose: () => void; adminMode?: boolean; edit?: Client | null; onSaved?: (oldWhats: string, c: Client) => void }) {
   const [f, setF] = useState(initial);
   const [yn, setYn] = useState<Record<string, YN>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -80,6 +81,7 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
   const [saveErr, setSaveErr] = useState("");
   const [paleta, setPaleta] = useState<string[]>([]);
   const [perfil, setPerfil] = useState<"cliente" | "admin">("cliente");
+  const [emailTaken, setEmailTaken] = useState(false);
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -99,12 +101,11 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
 
   useEffect(() => {
     if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", esc);
-    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", esc); };
+    return () => window.removeEventListener("keydown", esc);
   }, [open, onClose]);
+  useScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -131,13 +132,23 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
   const stepErrors = (i: number) => Object.fromEntries(Object.entries(validate()).filter(([k]) => STEP_FIELDS[i].includes(k)));
   const focusError = () => setTimeout(() => bodyRef.current?.querySelector<HTMLElement>("[data-error]")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
 
-  function goTo(n: number) {
+  const MSG_EMAIL = "Este e-mail já está cadastrado.";
+  async function checkEmail(): Promise<boolean> {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) return true;
+    const ok = await emailDisponivel(f.email, edit?.id as string | undefined);
+    setEmailTaken(!ok);
+    if (!ok) setErrors((e) => ({ ...e, email: MSG_EMAIL }));
+    return ok;
+  }
+
+  async function goTo(n: number) {
     if (n === step || n < 0 || n >= STEPS.length) return;
     if (n > step) { // avançar só passando pela validação de cada etapa
       for (let i = step; i < n; i++) {
         const e = stepErrors(i);
         if (Object.keys(e).length) { setDir(1); setStep(i); setErrors(e); focusError(); return; }
       }
+      if (step === 0 && !(await checkEmail())) { setDir(-1); focusError(); return; }
     }
     setErrors({});
     setDir(n > step ? 1 : -1);
@@ -163,6 +174,11 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
     setSaving(true);
     const r = edit ? await updateClient(rec) : await saveClient(rec, !!adminMode);
     setSaving(false);
+    if (r === "duplicate-email") {
+      setEmailTaken(true); setErrors({ email: MSG_EMAIL });
+      setDir(-1); setStep(0); focusError();
+      return;
+    }
     if (r === "duplicate") {
       setErrors({ whatsapp: "Este WhatsApp já está cadastrado. Se é você, use \"Entrar\" com celular e data de nascimento." });
       setDir(-1); setStep(0); focusError();
@@ -274,7 +290,8 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
                           <input className={field} inputMode="tel" placeholder="(85) 99999-9999" value={f.whatsapp}
                             onChange={(e) => setF((s) => ({ ...s, whatsapp: maskPhone(e.target.value) }))} autoComplete="tel" />{err("whatsapp")}</label>
                         <label className="block min-w-0"><Label required>E-mail</Label>
-                          <input className={field} type="email" placeholder="voce@exemplo.com" value={f.email} onChange={set("email")} autoComplete="email" />{err("email")}</label>
+                          <input className={field} type="email" placeholder="voce@exemplo.com" value={f.email} onChange={(e) => { setEmailTaken(false); set("email")(e); }} onBlur={() => void checkEmail()} autoComplete="email" autoCapitalize="none" spellCheck={false} />{err("email")}
+                          {emailTaken && !adminMode && onLogin && <p className="mt-1 text-xs text-cocoa/85">Se é você, <button type="button" onClick={onLogin} className="font-bold underline underline-offset-2">entre na sua conta ou recupere a senha</button>.</p>}</label>
                       </>)}
 
                       {step === 1 && (<>

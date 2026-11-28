@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Btn } from "./admin/ui";
+import { useScrollLock } from "@/lib/useScrollLock";
 
 const VIEW_MAX = 288; // lado máximo da área de enquadramento (px)
 const OUT = 400;  // lado da imagem final (px)
@@ -55,11 +56,7 @@ export default function CropFoto({ arquivo, onCancel, onDone }: { arquivo: File;
     onDone(c.toDataURL("image/jpeg", 0.85));
   }
 
-  useEffect(() => {
-    const o = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = o; };
-  }, []);
+  useScrollLock(true);
 
   // Portal no body: evita que o conteúdo da página (ou ancestrais com transform/blur) fique por cima do modal.
   return createPortal(

@@ -83,11 +83,11 @@ export function sameOrigin(req: Request): boolean {
 }
 
 // ---------- limite de tentativas de login ----------
-export async function tooManyAttempts(keys: string[]): Promise<boolean> {
+export async function tooManyAttempts(keys: string[], limite = 8): Promise<boolean> {
   const since = new Date(Date.now() - 15 * 60000).toISOString();
   for (const k of keys) {
     const { count } = await db().from("login_attempts").select("*", { count: "exact", head: true }).eq("chave", k).gte("quando", since);
-    if ((count ?? 0) >= 8) return true;
+    if ((count ?? 0) >= limite) return true;
   }
   return false;
 }
