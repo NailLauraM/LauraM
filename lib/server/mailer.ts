@@ -21,5 +21,10 @@ export async function sendMail(to: string, subject: string, text: string, html: 
   }
   const port = Number(env("SMTP_PORT") || 465);
   const t = nodemailer.createTransport({ host: env("SMTP_HOST"), port, secure: port === 465, auth: { user: env("SMTP_USER"), pass: env("SMTP_PASS").replace(/\s+/g, "") } });
-  await t.sendMail({ from, to, subject, text, html });
+  try { await t.sendMail({ from, to, subject, text, html }); }
+  catch (e) {
+    // diagnóstico seguro: nunca registra a senha, só o usuário usado e o tamanho dela (senha de app do Google = 16)
+    const x = e as { code?: string; responseCode?: number };
+    throw new Error(`${e instanceof Error ? e.message : "erro"} | host=${env("SMTP_HOST")} port=${port} user=${env("SMTP_USER")} passLen=${env("SMTP_PASS").replace(/\s+/g, "").length} code=${x.code ?? ""} ${x.responseCode ?? ""}`);
+  }
 }
