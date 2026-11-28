@@ -7,6 +7,8 @@ import { maskPhone } from "@/lib/mask";
 import { DateField } from "./admin/ui";
 import { type Client, getSession, onlyDigits, saveClient, updateClient } from "@/lib/auth";
 import { refreshData } from "@/lib/data";
+import CoresPreferidas from "./CoresPreferidas";
+import { lerCores } from "@/lib/cartela";
 
 type YN = "sim" | "nao" | "";
 
@@ -85,6 +87,7 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
   const bodyRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [saveErr, setSaveErr] = useState("");
+  const [paleta, setPaleta] = useState<string[]>([]);
   const [perfil, setPerfil] = useState<"cliente" | "admin">("cliente");
 
   useEffect(() => {
@@ -95,6 +98,7 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
       setPerfil(p0 === "admin" ? "admin" : "cliente");
       setF({ ...initial, ...(rest as Partial<typeof initial>) });
       setYn((anamnese as Record<string, YN>) ?? {});
+      setPaleta(lerCores((rest as Record<string, unknown>).coresCartela));
     }
   }, [open, edit]);
 
@@ -130,7 +134,7 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
       return;
     }
     // A senha do cliente é a data de nascimento; o servidor guarda apenas o hash.
-    const rec = { ...(edit ?? {}), ...f, anamnese: yn, id: (edit?.id as string) ?? crypto.randomUUID(), criadoEm: (edit?.criadoEm as string) ?? new Date().toISOString() } as Client;
+    const rec = { ...(edit ?? {}), ...f, coresCartela: paleta, anamnese: yn, id: (edit?.id as string) ?? crypto.randomUUID(), criadoEm: (edit?.criadoEm as string) ?? new Date().toISOString() } as Client;
     setSaving(true);
     const r = edit ? await updateClient(rec) : await saveClient(rec, !!adminMode);
     setSaving(false);
@@ -158,7 +162,7 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
 
   function close() {
     onClose();
-    setTimeout(() => { setDone(false); setErrors({}); setF(initial); setYn({}); }, 300);
+    setTimeout(() => { setDone(false); setErrors({}); setF(initial); setYn({}); setPaleta([]); }, 300);
   }
 
   const souEu = !!edit && !!getSession()?.phone && onlyDigits(String(edit.whatsapp)) === getSession()?.phone;
@@ -236,7 +240,7 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
                         Não possuo Instagram
                       </label>
                     </div>
-                    <label className="block min-w-0"><Label>Cores preferidas</Label><input className={field} placeholder="Ex.: nude, vermelho, rosa..." value={f.cores} onChange={set("cores")} /></label>
+                    <div className="block min-w-0"><Label>Cores preferidas</Label><CoresPreferidas inputClass={field} value={paleta} onChange={setPaleta} legado={f.cores} /></div>
                     <label className="block min-w-0"><Label>Profissão</Label><input className={field} value={f.profissao} onChange={set("profissao")} /></label>
                     <label className="block min-w-0"><Label>Como conheceu o Studio?</Label><input className={field} value={f.origem} onChange={set("origem")} /></label>
                     <label className="block min-w-0"><Label>Endereço</Label><input className={field} value={f.endereco} onChange={set("endereco")} autoComplete="street-address" /></label>

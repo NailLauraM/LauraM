@@ -9,6 +9,8 @@ import ThemeToggle from "./ThemeToggle";
 import FotoPerfil from "./FotoPerfil";
 import UserMenu from "./UserMenu";
 import { WhatsAppIcon } from "./Icons";
+import CoresPreferidas from "./CoresPreferidas";
+import { lerCores } from "@/lib/cartela";
 import { Btn, Card, Empty, Field, Icon, SelosGrid, inp } from "./admin/ui";
 
 const ABAS = [
@@ -147,6 +149,7 @@ function Configuracoes({ session }: { session: Session }) {
   const [cad, setCad] = useState<Cad | null>(null);
   const [f, setF] = useState<Record<string, string>>({});
   const [semInsta, setSemInsta] = useState(false);
+  const [paleta, setPaleta] = useState<string[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [pw, setPw] = useState({ atual: "", nova: "", conf: "" });
@@ -155,7 +158,7 @@ function Configuracoes({ session }: { session: Session }) {
   useEffect(() => {
     fetch("/api/conta", { cache: "no-store", credentials: "same-origin" }).then((r) => r.json()).then((j) => {
       const c = j.cadastro as Cad | undefined; if (!c) return;
-      setCad(c); setSemInsta(!!c.semInstagram);
+      setCad(c); setSemInsta(!!c.semInstagram); setPaleta(lerCores(c.coresCartela));
       setF(Object.fromEntries(["nome", "email", "instagram", "cores", "profissao", "origem", "endereco", "bairro", "cidade", "estado", "alergias", "outras"].map((k) => [k, txt(c[k])])));
     }).catch(() => setMsg({ ok: false, t: "Não foi possível carregar seus dados." }));
   }, []);
@@ -164,7 +167,7 @@ function Configuracoes({ session }: { session: Session }) {
   async function salvar() {
     setBusy(true); setMsg(null);
     try {
-      const r = await fetch("/api/conta", { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ ...f, semInstagram: semInsta, anamnese: cad?.anamnese }) });
+      const r = await fetch("/api/conta", { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ ...f, semInstagram: semInsta, coresCartela: paleta, anamnese: cad?.anamnese }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) setMsg({ ok: false, t: j.erro ?? "Não foi possível salvar." });
       else { setMsg({ ok: true, t: "Dados atualizados!" }); await refreshSession(); }
@@ -205,7 +208,7 @@ function Configuracoes({ session }: { session: Session }) {
             <Field label="@ do Instagram"><input className={inp} placeholder="@seuusuario" disabled={semInsta} value={f.instagram ?? ""} onChange={set("instagram")} /></Field>
             <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm text-cocoa/80"><input type="checkbox" className="h-4 w-4 accent-[#4a321e]" checked={semInsta} onChange={(e) => setSemInsta(e.target.checked)} />Não possuo Instagram</label>
           </div>
-          <Field label="Cores preferidas"><input className={inp} value={f.cores ?? ""} onChange={set("cores")} /></Field>
+          <Field label="Cores preferidas"><CoresPreferidas inputClass={inp} value={paleta} onChange={setPaleta} legado={f.cores} /></Field>
           <Field label="Profissão"><input className={inp} value={f.profissao ?? ""} onChange={set("profissao")} /></Field>
           <Field label="Endereço"><input className={inp} value={f.endereco ?? ""} onChange={set("endereco")} autoComplete="street-address" /></Field>
           <div className="grid grid-cols-2 gap-3">
