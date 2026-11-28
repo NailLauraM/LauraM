@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { type Agendamento, K, brl, defaultSettings, fmtDate, todayISO, useList, useStore, type Settings } from "@/lib/data";
 import { SESSION_EVENT, type Session, getSession, onlyDigits, refreshSession } from "@/lib/auth";
-import { fileToDataUrl } from "@/lib/photos";
 import ThemeToggle from "./ThemeToggle";
-import UserMenu, { Avatar } from "./UserMenu";
+import FotoPerfil from "./FotoPerfil";
+import UserMenu from "./UserMenu";
 import { Btn, Card, Empty, Field, Icon, inp } from "./admin/ui";
 
 const ABAS = [
@@ -142,9 +142,6 @@ function Configuracoes({ session }: { session: Session }) {
   const [busy, setBusy] = useState(false);
   const [pw, setPw] = useState({ atual: "", nova: "", conf: "" });
   const [pwMsg, setPwMsg] = useState<{ ok: boolean; t: string } | null>(null);
-  const [fotoBusy, setFotoBusy] = useState(false);
-  const [fotoMsg, setFotoMsg] = useState("");
-  const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetch("/api/conta", { cache: "no-store", credentials: "same-origin" }).then((r) => r.json()).then((j) => {
@@ -179,24 +176,6 @@ function Configuracoes({ session }: { session: Session }) {
     setBusy(false);
   }
 
-  async function enviarFoto(e: React.ChangeEvent<HTMLInputElement>) {
-    const arq = e.target.files?.[0]; e.target.value = "";
-    if (!arq) return;
-    setFotoBusy(true); setFotoMsg("");
-    try {
-      const dataUrl = await fileToDataUrl(arq, 400);
-      const r = await fetch("/api/conta/foto", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ dataUrl }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) setFotoMsg(j.erro ?? "Não foi possível enviar a foto."); else await refreshSession();
-    } catch { setFotoMsg("Escolha uma imagem válida (JPG ou PNG)."); }
-    setFotoBusy(false);
-  }
-  async function removerFoto() {
-    setFotoBusy(true); setFotoMsg("");
-    try { const r = await fetch("/api/conta/foto", { method: "DELETE", credentials: "same-origin" }); if (r.ok) await refreshSession(); else setFotoMsg("Não foi possível remover a foto."); } catch { setFotoMsg("Sem conexão."); }
-    setFotoBusy(false);
-  }
-
   const aviso = (m: { ok: boolean; t: string } | null) => m && <p role="status" className={`text-sm font-semibold ${m.ok ? "text-emerald-800" : "text-rose-700"}`}>{m.t}</p>;
   if (!cad) return <p className="text-sm text-cocoa/75">{msg?.t ?? "Carregando..."}</p>;
 
@@ -204,18 +183,7 @@ function Configuracoes({ session }: { session: Session }) {
     <section className="space-y-5">
       <div><h1 className="text-2xl font-extrabold text-cocoa">Configurações</h1><p className="mt-0.5 text-sm text-cocoa/75">Sua foto, senha e dados de cadastro.</p></div>
 
-      <Card className="!p-5">
-        <h2 className="mb-3 font-bold text-cocoa">Foto de perfil</h2>
-        <div className="flex items-center gap-4">
-          <Avatar foto={session.foto} nome={session.name} className="h-20 w-20 text-2xl" />
-          <div className="flex flex-wrap gap-2">
-            <Btn onClick={() => file.current?.click()} disabled={fotoBusy}>{fotoBusy ? "Enviando..." : session.foto ? "Trocar foto" : "Adicionar foto"}</Btn>
-            {session.foto && <Btn kind="soft" onClick={removerFoto} disabled={fotoBusy}>Remover</Btn>}
-          </div>
-          <input ref={file} type="file" accept="image/*" className="hidden" onChange={enviarFoto} />
-        </div>
-        {fotoMsg && <p role="alert" className="mt-2 text-sm font-semibold text-rose-700">{fotoMsg}</p>}
-      </Card>
+      <FotoPerfil />
 
       <Card className="!p-5">
         <h2 className="mb-3 font-bold text-cocoa">Meus dados</h2>

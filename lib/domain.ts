@@ -9,8 +9,8 @@ export const DIAS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
 export const addDays = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toLocaleDateString("sv-SE"); };
 export const dow = (iso: string) => new Date(iso + "T12:00:00").getDay();
 
-export type Servico = { id: string; nome: string; preco: number; duracao: number; fidelidade: boolean; ativo: boolean };
-export type Adicional = { id: string; nome: string; preco: number; duracao: number };
+export type Servico = { id: string; nome: string; preco: number; duracao: number; fidelidade: boolean; ativo: boolean; foto?: string };
+export type Adicional = { id: string; nome: string; preco: number; duracao: number; foto?: string };
 export type Agendamento = {
   id: string; clienteNome: string; clienteWhats: string; servicoId: string; servicoNome: string; adicionais: string[];
   data: string; hora: string; duracao: number; valor: number; pago: "nao" | "sinal" | "total"; status: "agendado" | "concluido" | "cancelado"; fidelidade: boolean; criadoEm: string;

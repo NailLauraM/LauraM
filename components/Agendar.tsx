@@ -287,7 +287,9 @@ export default function Agendar() {
           <div key={s.id} role="radio" aria-checked={sel} tabIndex={0} onClick={() => { setServicoId(s.id); if (s.id !== servicoId) { setHora(""); setAds([]); } }} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setServicoId(s.id)}
             className={`${card} cursor-pointer p-4 transition ${sel ? "!ring-2 !ring-cocoa" : "hover:ring-cocoa/30"}`}>
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0"><p className="font-bold text-cocoa">{s.nome}</p><p className="text-sm text-cocoa/80">{s.duracao} min · {brl(s.preco)}</p></div>
+              <div className="flex min-w-0 items-center gap-3">
+                {s.foto && /* eslint-disable-next-line @next/next/no-img-element */ <img src={s.foto} alt={s.nome} loading="lazy" className="h-20 w-20 shrink-0 rounded-2xl object-cover" />}
+                <div className="min-w-0"><p className="font-bold text-cocoa">{s.nome}</p><p className="text-sm text-cocoa/80">{s.duracao} min · {brl(s.preco)}</p></div></div>
               <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${sel ? "border-cocoa bg-cocoa text-white" : "border-cocoa/40"}`}>{sel && <Icon name="check" className="h-3.5 w-3.5" />}</span>
             </div>
             {adicionais.length > 0 && (
@@ -390,6 +392,7 @@ export default function Agendar() {
           {adicionais.map((a) => (
             <li key={a.id}><label className={`flex cursor-pointer items-center gap-3 rounded-2xl p-3 ${ads.includes(a.id) ? "bg-beige/60" : "bg-sand/70"}`}>
               <input type="checkbox" className="h-5 w-5 accent-[#4a321e]" checked={ads.includes(a.id)} onChange={() => { setAds((l) => (l.includes(a.id) ? l.filter((x) => x !== a.id) : [...l, a.id])); setHora(""); }} />
+              {a.foto && /* eslint-disable-next-line @next/next/no-img-element */ <img src={a.foto} alt={a.nome} loading="lazy" className="h-14 w-14 shrink-0 rounded-xl object-cover" />}
               <span className="min-w-0 flex-1 font-semibold text-cocoa">{a.nome}</span><b className="shrink-0 text-cocoa">+ {brl(a.preco)}</b></label></li>
           ))}
         </ul>

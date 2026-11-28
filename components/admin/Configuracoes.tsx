@@ -5,6 +5,7 @@ import { type Slide, useCarousel } from "@/lib/carousel";
 import { K, type Settings, defaultSettings, useStore } from "@/lib/data";
 import { type PhotoKey, uploadImage, usePhotos } from "@/lib/photos";
 import { maskPhoneIntl } from "@/lib/mask";
+import FotoPerfil from "../FotoPerfil";
 import { Btn, Card, Field, Title, inp, useConfirm, PhoneInput } from "./ui";
 
 const slots: { key: PhotoKey; label: string; hint: string }[] = [
@@ -41,6 +42,8 @@ export default function Configuracoes() {
     <div className="space-y-8">
       <Title sub="Contatos, cartão fidelidade e imagens da tela inicial">Configurações</Title>
       {msg && <p role="status" className="text-sm font-semibold text-cocoa">{msg}</p>}
+
+      <FotoPerfil />
 
       <Card className="space-y-3">
         <h2 className="font-bold text-cocoa">Contatos do studio</h2>
