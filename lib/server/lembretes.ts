@@ -55,7 +55,7 @@ export async function rodarLembretes(agora = Date.now()) {
 
     const fim = (p: Record<string, unknown>) => db().from("lembretes_envios").update({ ...p, atualizado_em: new Date().toISOString() }).eq("agendamento_id", d.agendamento.id).eq("tipo", d.tipo);
     if (!d.telefone) { await fim({ status: "falhou", tentativas: MAX_TENTATIVAS, erro: "Telefone da cliente inválido." }); resumo.falhas++; continue; }
-    const res = await enviarWhatsApp({ telefone: d.telefone, texto: d.texto, tipo: d.tipo, agendamentoId: d.agendamento.id });
+    const res = await enviarWhatsApp({ telefone: d.telefone, texto: d.texto, vars: d.vars, tipo: d.tipo, agendamentoId: d.agendamento.id });
     if (res.ok) { await fim({ status: "enviado", enviado_em: new Date().toISOString(), provider_id: res.id ?? null, erro: null }); resumo.enviados++; }
     else { await fim({ status: "falhou", erro: res.erro }); resumo.falhas++; }
   }

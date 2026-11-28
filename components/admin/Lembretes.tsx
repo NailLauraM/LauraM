@@ -39,6 +39,7 @@ export default function Lembretes({ s, up }: { s: Settings; up: (p: Partial<Sett
       <h2 className="font-bold text-cocoa">Lembretes por WhatsApp</h2>
       <p className="text-xs text-cocoa/75">Enviados automaticamente só para agendamentos confirmados (sinal pago). Quem agenda com menos de 24h de antecedência não recebe o lembrete de 24h, e com menos de 3h não recebe nenhum.</p>
       {info && !info.provedor && <p role="status" className="rounded-xl bg-sand px-3 py-2 text-xs font-semibold text-cocoa">Envio ainda não ativado: falta conectar o provedor de WhatsApp. Os textos já podem ser ajustados.</p>}
+      {info?.provedor === "meta" && <p className="rounded-xl bg-sand px-3 py-2 text-xs font-semibold text-cocoa">Com a API oficial da Meta, o WhatsApp envia o texto do modelo aprovado na Meta (ver docs/whatsapp-meta.md). Os textos abaixo servem de referência e prévia; para mudar a mensagem enviada, crie um novo modelo na Meta.</p>}
       {bloco("24h", "Lembrar 1 dia antes")}
       {bloco("3h", "Lembrar 3 horas antes")}
       <div>

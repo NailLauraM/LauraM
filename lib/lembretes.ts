@@ -37,7 +37,10 @@ export function montarTexto(modelo: string, a: Pick<Agendamento, "clienteNome" |
 export const ligado = (t: TipoLembrete, s: Settings) => (t === "24h" ? s.lembrete24h : s.lembrete3h) !== false;
 export const modeloDe = (t: TipoLembrete, s: Settings) => (t === "24h" ? s.lembreteTexto24h : s.lembreteTexto3h);
 
-export type Devido = { agendamento: Agendamento; tipo: TipoLembrete; telefone: string | null; texto: string };
+export type Variaveis = { nome: string; servico: string; data: string; hora: string };
+export const variaveisDe = (a: Pick<Agendamento, "clienteNome" | "servicoNome" | "data" | "hora">): Variaveis =>
+  ({ nome: primeiroNome(a.clienteNome), servico: a.servicoNome, data: fmtData(a.data), hora: a.hora });
+export type Devido = { agendamento: Agendamento; tipo: TipoLembrete; telefone: string | null; texto: string; vars: Variaveis };
 
 /**
  * Lembretes que devem sair agora. Regras:
@@ -61,7 +64,7 @@ export function lembretesDevidos(agenda: Agendamento[], s: Settings, agora: numb
       const alvo = ini - antes;
       if (agora < alvo || agora > alvo + atrasoMax) continue;
       if (Number.isFinite(criado) && criado > alvo) continue;
-      out.push({ agendamento: a, tipo, telefone: normalizarTelefone(a.clienteWhats), texto: montarTexto(modeloDe(tipo, s), a) });
+      out.push({ agendamento: a, tipo, telefone: normalizarTelefone(a.clienteWhats), texto: montarTexto(modeloDe(tipo, s), a), vars: variaveisDe(a) });
     }
   }
   return out;
