@@ -50,6 +50,7 @@ export default function Configuracoes() {
         <Field label="Instagram" hint="Atualiza o card de Instagram da tela inicial."><input className={inp} placeholder="@seuusuario" value={s.instagram} onChange={(e) => up({ instagram: e.target.value })} /></Field>
         <Field label="WhatsApp do studio" hint="Com país e DDD. Atualiza todos os botões de WhatsApp."><PhoneInput intl value={maskPhoneIntl(s.whatsapp)} onChange={(v) => up({ whatsapp: v.replace(/\D/g, "") })} /></Field>
         <Field label="Mensagem inicial do WhatsApp"><textarea className={inp} rows={2} value={s.whatsappMsg} onChange={(e) => up({ whatsappMsg: e.target.value })} /></Field>
+        <Field label="Mensagem do WhatsApp para resgatar o presente" hint="Usada no botão que aparece para a cliente quando ela completa o cartão fidelidade."><textarea className={inp} rows={2} value={s.whatsappMsgFidelidade} onChange={(e) => up({ whatsappMsgFidelidade: e.target.value })} /></Field>
         <Field label="Selos para completar o cartão fidelidade"><input className={inp} inputMode="numeric" value={s.fidelidadeMeta} onChange={(e) => up({ fidelidadeMeta: Math.min(30, Math.max(1, parseInt(e.target.value) || 1)) })} /></Field>
       </Card>
 

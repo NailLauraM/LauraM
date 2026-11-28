@@ -8,6 +8,7 @@ import { SESSION_EVENT, type Client, type Session, getSession, onlyDigits, refre
 import ThemeToggle from "./ThemeToggle";
 import FotoPerfil from "./FotoPerfil";
 import UserMenu from "./UserMenu";
+import { WhatsAppIcon } from "./Icons";
 import { Btn, Card, Empty, Field, Icon, SelosGrid, inp } from "./admin/ui";
 
 const ABAS = [
@@ -118,6 +119,9 @@ function Fidelidade({ phone }: { phone: string }) {
   const eu = clientes.find((c) => onlyDigits(String(c.whatsapp)) === onlyDigits(phone));
   const n = totalSelos(meus, eu?.selosAjuste, meta);
   const falta = meta - n;
+  const phoneStudio = cfg.whatsapp.replace(/\D/g, "") || defaultSettings.whatsapp;
+  const msg = cfg.whatsappMsgFidelidade?.trim() || defaultSettings.whatsappMsgFidelidade;
+  const linkWhats = `https://api.whatsapp.com/send/?phone=${phoneStudio}&text=${encodeURIComponent(msg)}&type=phone_number&app_absent=0`;
   return (
     <section className="space-y-5">
       <div><h1 className="text-2xl font-extrabold text-cocoa">Cartão fidelidade</h1><p className="mt-0.5 text-sm text-cocoa/75">Cada atendimento pago em serviço participante vira um selo.</p></div>
@@ -126,6 +130,11 @@ function Fidelidade({ phone }: { phone: string }) {
         <SelosGrid meta={meta} n={n} />
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-sand"><div className="h-full rounded-full bg-cocoa transition-all" style={{ width: `${(n / meta) * 100}%` }} /></div>
         <p className="mt-3 rounded-xl bg-beige/70 px-3 py-2 text-sm font-semibold text-cocoa">{falta <= 0 ? "Cartão completo! Fale com a Laura para resgatar seu presente." : `Faltam ${falta} ${falta === 1 ? "selo" : "selos"} para completar o cartão.`}</p>
+        {falta <= 0 && (
+          <a href={linkWhats} target="_blank" rel="noopener noreferrer" className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#25d366] px-5 py-3 text-sm font-bold text-white shadow-sm transition active:scale-[0.98]">
+            <WhatsAppIcon className="h-5 w-5" />Resgatar meu presente no WhatsApp
+          </a>
+        )}
       </Card>
     </section>
   );

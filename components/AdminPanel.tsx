@@ -62,32 +62,35 @@ export default function AdminPanel({ initialTab = "Início" }: { initialTab?: st
     );
   }
 
-  const nav = (anim: boolean) => (
+  const nav = (anim: boolean) => {
+    const entrada = (i: number) => ({ initial: anim ? { opacity: 0, x: -18 } : false, animate: { opacity: 1, x: 0 }, transition: { delay: anim ? 0.1 + i * 0.045 : 0, duration: 0.5, ease: [0.22, 1, 0.36, 1] as const } });
+    return (
     <nav aria-label="Menu do painel" className="flex h-full flex-col">
       <div className="px-5 pb-4 pt-6"><Image src="/images/logo.png" alt="Laura M. Nail Designer" width={118} height={58} className="h-auto w-28 brightness-0 invert" /></div>
       <ul className="flex-1 space-y-1 overflow-y-auto px-3 pb-5 [scrollbar-width:none]">
         {MENU.map((m, i) => (
-          <motion.li key={m.id} initial={anim ? { opacity: 0, x: -18 } : false} animate={{ opacity: 1, x: 0 }} transition={{ delay: anim ? 0.1 + i * 0.045 : 0, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
+          <motion.li key={m.id} {...entrada(i)}>
             <button onClick={() => go(m.id)} aria-current={tab === m.id ? "page" : undefined}
               className={`relative flex w-full items-center gap-3 rounded-2xl border-l-4 px-4 py-2.5 text-left text-[15px] font-medium transition-colors ${tab === m.id ? "border-beige bg-white/12 text-white" : "border-transparent text-white/70 hover:bg-white/8"}`}>
               <Icon name={m.icon} className="h-[18px] w-[18px] shrink-0" />{m.id}
             </button>
           </motion.li>
         ))}
-        <li>
+        <motion.li {...entrada(MENU.length)}>
         <button onClick={refresh} className="flex w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-[15px] font-medium text-white/70 hover:bg-white/8">
           <motion.span animate={{ rotate: spin * 360 }} transition={{ duration: 0.7, ease: "easeInOut" }}><Icon name="refresh" className="h-[18px] w-[18px]" /></motion.span>Atualizar
         </button>
-        </li>
-        <li>
+        </motion.li>
+        <motion.li {...entrada(MENU.length + 1)}>
         <Link href="/" className="flex items-center gap-3 rounded-2xl px-4 py-2.5 text-[15px] font-medium text-white/70 hover:bg-white/8"><Icon name="home" className="h-[18px] w-[18px]" />Ver site</Link>
-        </li>
-        <li>
+        </motion.li>
+        <motion.li {...entrada(MENU.length + 2)}>
         <button onClick={sair} className="flex w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-[15px] font-medium text-white/70 hover:bg-white/8"><Icon name="logout" className="h-[18px] w-[18px]" />Sair</button>
-        </li>
+        </motion.li>
       </ul>
     </nav>
-  );
+    );
+  };
 
   const page = (
     <>
