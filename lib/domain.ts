@@ -14,7 +14,7 @@ export type Adicional = { id: string; nome: string; preco: number; duracao: numb
 export type Agendamento = {
   id: string; clienteNome: string; clienteWhats: string; servicoId: string; servicoNome: string; adicionais: string[];
   data: string; hora: string; duracao: number; valor: number; pago: "nao" | "sinal" | "total"; status: "agendado" | "concluido" | "cancelado"; fidelidade: boolean; criadoEm: string;
-  expira?: string; formato?: string; tamanho?: string; obs?: string; origem?: "site" | "painel"; adicionaisNomes?: string[];
+  expira?: string; sinal?: number; pagoEm?: string; formato?: string; tamanho?: string; obs?: string; origem?: "site" | "painel"; adicionaisNomes?: string[];
 };
 export type Bloqueio = { id: string; inicio: string; fim: string; motivo: string };
 export type Custo = { id: string; descricao: string; valor: number; tipo: "fixo" | "variavel"; data: string };
@@ -23,7 +23,6 @@ export type Settings = {
   instagram: string; whatsapp: string; whatsappMsg: string; whatsappMsgFidelidade: string; fidelidadeMeta: number;
   sinalTipo: "percentual" | "fixo"; sinalValor: number; validadeMin: number; pixContingencia: string; textoQr: string;
   mpAmbiente: "teste" | "producao"; descricaoFatura: string;
-  lembrete24h: boolean; lembrete3h: boolean; lembreteTexto24h: string; lembreteTexto3h: string;
 };
 
 export const defaultSettings: Settings = {
@@ -35,9 +34,6 @@ export const defaultSettings: Settings = {
   mpAmbiente: "teste", descricaoFatura: "LAURA NAILS",
   sinalTipo: "percentual", sinalValor: 50, validadeMin: 30, pixContingencia: "",
   textoQr: "Envie o sinal de {valor} via Pix e encaminhe o comprovante para nosso WhatsApp.",
-  lembrete24h: true, lembrete3h: true,
-  lembreteTexto24h: "Oi, {nome}! 💅 Passando para lembrar do seu horário amanhã, {data} às {hora}, para {servico}. Te espero! Se precisar remarcar, é só me avisar.",
-  lembreteTexto3h: "Oi, {nome}! Daqui a pouco é o seu horário: hoje às {hora}, para {servico}. Te espero! 💖",
 };
 
 export const defaultServicos: Servico[] = [
@@ -52,7 +48,7 @@ export const defaultAdicionais: Adicional[] = [
 
 export const K = {
   servicos: "laura:servicos", adicionais: "laura:adicionais", agenda: "laura:agenda", bloqueios: "laura:bloqueios",
-  custos: "laura:custos", compras: "laura:compras", settings: "laura:settings",
+  custos: "laura:custos", compras: "laura:compras", settings: "laura:settings", mensagens: "laura:mensagens",
 };
 
 export const horaAgora = () => new Date().toLocaleTimeString("sv-SE", { timeZone: "America/Fortaleza", hour12: false }).slice(0, 5);
