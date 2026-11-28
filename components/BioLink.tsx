@@ -149,7 +149,7 @@ export default function BioLink() {
         </motion.p>
       </motion.div>
 
-      <SignupModal open={signup} onClose={() => setSignup(false)} />
+      <SignupModal open={signup} onClose={() => setSignup(false)} onLogin={() => { setSignup(false); setLogin(true); }} />
       <LoginModal open={login} onClose={() => setLogin(false)} onSignup={() => { setLogin(false); setSignup(true); }} />
     </main>
   );

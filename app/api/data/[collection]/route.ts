@@ -1,7 +1,7 @@
 import { err, isAdmin, json, sameOrigin, sessaoAtual } from "@/lib/server/auth";
 import { configured, db } from "@/lib/server/db";
 import { COLLECTIONS, expirarReservas, listar, visivelPara, type Rec } from "@/lib/server/records";
-import { senhaDoCliente, validarCliente } from "@/lib/server/clientes";
+import { campoDuplicado, emailEmUso, MSG_EMAIL_DUPLICADO, senhaDoCliente, validarCliente } from "@/lib/server/clientes";
 
 type Ctx = { params: Promise<{ collection: string }> };
 
@@ -35,6 +35,7 @@ export async function PUT(req: Request, { params }: Ctx) {
     if (collection === "clientes") {
       const v = validarCliente(rec);
       if (!v.ok) return err(v.erro);
+      if (await emailEmUso(v.data.email, rec.id)) return err(MSG_EMAIL_DUPLICADO, 409);
       const { data: ex } = await db().from("records").select("data").eq("collection", "clientes").eq("id", rec.id).maybeSingle();
       const antes = (ex as { data: Rec } | null)?.data;
       // foto e origem do cadastro continuam como estavam; o perfil só muda em /api/admin/perfil
@@ -47,7 +48,7 @@ export async function PUT(req: Request, { params }: Ctx) {
     const row: Record<string, unknown> = { collection, id: rec.id, data };
     if (secret) row.secret = secret;
     const { error } = await db().from("records").upsert(row, { onConflict: "collection,id" });
-    if (error) return error.code === "23505" ? err("Este WhatsApp já está cadastrado.", 409) : err("Não foi possível salvar.", 500);
+    if (error) return campoDuplicado(error) === "email" ? err(MSG_EMAIL_DUPLICADO, 409) : campoDuplicado(error) ? err("Este WhatsApp já está cadastrado.", 409) : err("Não foi possível salvar.", 500);
   }
   if (remove.length) {
     const { error } = await db().from("records").delete().eq("collection", collection).in("id", remove);

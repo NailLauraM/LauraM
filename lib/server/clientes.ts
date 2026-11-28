@@ -1,5 +1,6 @@
 import "server-only";
 import { onlyDigits, normalizeBirth, hashSecret } from "./auth";
+import { db } from "./db";
 
 const isoDate = (s: unknown) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -8,7 +9,7 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice
 export function validarCliente(raw: Record<string, unknown>): { ok: true; data: Record<string, unknown> } | { ok: false; erro: string } {
   const nome = str(raw.nome, 120);
   const whatsapp = onlyDigits(String(raw.whatsapp ?? ""));
-  const email = str(raw.email, 160);
+  const email = str(raw.email, 160).toLowerCase();
   const nascimento = str(raw.nascimento, 10);
   if (nome.length < 3) return { ok: false, erro: "Informe o nome completo." };
   if (whatsapp.length < 10 || whatsapp.length > 13) return { ok: false, erro: "Informe um WhatsApp válido com DDD." };
@@ -30,3 +31,20 @@ export function validarCliente(raw: Record<string, unknown>): { ok: true; data: 
 
 /** Senha do cliente = data de nascimento (conforme combinado); guardada só como hash. */
 export const senhaDoCliente = (nascimento: string) => hashSecret(normalizeBirth(nascimento));
+
+export const normalizarEmail = (e: unknown) => String(e ?? "").trim().toLowerCase();
+
+/** Já existe outro cadastro com este e-mail (sem diferenciar maiúsculas/espaços)? `exceto` = id do próprio cadastro em edição. */
+export async function emailEmUso(email: unknown, exceto?: string): Promise<boolean> {
+  const e = normalizarEmail(email);
+  if (!e) return false;
+  const padrao = e.replace(/[\\%_]/g, (c) => "\\" + c);
+  const { data } = await db().from("records").select("id").eq("collection", "clientes").ilike("data->>email", padrao).limit(5);
+  return ((data as { id: string }[] | null) ?? []).some((r) => r.id !== exceto);
+}
+
+/** Qual restrição única do banco foi violada (23505): e-mail ou WhatsApp. */
+export const campoDuplicado = (error: { code?: string; message?: string } | null): "email" | "whatsapp" | null =>
+  error?.code === "23505" ? (/email/i.test(error.message ?? "") ? "email" : "whatsapp") : null;
+
+export const MSG_EMAIL_DUPLICADO = "Este e-mail já está cadastrado. Entre na sua conta ou recupere a senha.";
