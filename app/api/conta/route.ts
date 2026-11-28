@@ -1,5 +1,6 @@
 import { err, json } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
+import { lerCores } from "@/lib/cartela";
 import { contaLogada, cookieDe } from "@/lib/server/conta";
 
 // Campos que a própria cliente pode editar. WhatsApp (é o login), nascimento, foto, perfil e id ficam de fora.
@@ -23,6 +24,7 @@ export async function PUT(req: Request) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return err("Informe um e-mail válido.");
   const novo: Record<string, unknown> = { ...c.row.data, nome, email };
   for (const k of TEXTOS) if (typeof b[k] === "string") novo[k] = (b[k] as string).trim().slice(0, 500);
+  if ("coresCartela" in b) novo.coresCartela = lerCores(b.coresCartela);
   novo.semInstagram = !!b.semInstagram;
   if (novo.semInstagram) novo.instagram = "";
   if (b.anamnese && typeof b.anamnese === "object") {

@@ -1,4 +1,6 @@
 "use client";
+import { CoresLista } from "../CoresPreferidas";
+import { lerCores } from "@/lib/cartela";
 import { useState } from "react";
 import { type Client, onlyDigits } from "@/lib/auth";
 import { type Agendamento, K, brl, defaultSettings, fmtDate, useList, useStore, type Settings } from "@/lib/data";
@@ -54,7 +56,7 @@ export default function Clientes() {
         {sel && <>
           <dl>
             {row("Cargo", sel.perfil === "admin" ? "Administradora" : "Cliente")}{row("WhatsApp", sel.whatsapp)}{row("E-mail", s(sel.email))}{row("Nascimento", fmtDate(s(sel.nascimento)))}
-            {row("Instagram", sel.semInstagram ? "Não possui" : s(sel.instagram))}{row("Cores preferidas", s(sel.cores))}{row("Profissão", s(sel.profissao))}
+            {row("Instagram", sel.semInstagram ? "Não possui" : s(sel.instagram))}{row("Cores preferidas", s(sel.cores))}{lerCores(sel.coresCartela).length > 0 && <div className="flex items-center justify-between gap-4 border-b border-cocoa/5 py-1.5 text-sm"><dt className="shrink-0 text-cocoa/75">Cores da cartela</dt><dd><CoresLista cores={lerCores(sel.coresCartela)} /></dd></div>}{row("Profissão", s(sel.profissao))}
             {row("Como conheceu", s(sel.origem))}{row("Endereço", [sel.endereco, sel.bairro, sel.cidade, sel.estado].map(s).filter(Boolean).join(", "))}
           </dl>
           <h3 className="pt-2 text-sm font-bold text-cocoa">Anamnese</h3>
