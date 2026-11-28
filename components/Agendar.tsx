@@ -21,8 +21,7 @@ import ThemeToggle from "./ThemeToggle";
 type PixInfo = { copiaECola?: string; qrBase64?: string; simulado?: boolean; indisponivel?: boolean; sinal: number; expira?: string; textoQr?: string; pixContingencia?: string };
 
 const FORMATOS = [
-  { id: "quadrada", nome: "Quadrada" }, { id: "quadradaoval", nome: "Quadrada oval" }, { id: "bailarina", nome: "Bailarina" },
-  { id: "oval", nome: "Oval" }, { id: "almond", nome: "Almond" }, { id: "stiletto", nome: "Stiletto" },
+  { id: "quadrada", nome: "Quadrada" }, { id: "almond", nome: "Almond" }, { id: "stiletto", nome: "Stiletto" },
 ];
 const TAMANHOS = ["Decidir no atendimento", "Curto", "Médio", "Longo", "Extra longo"];
 const STEPS = ["Serviço", "Data e horário", "Formato da unha", "Tamanho", "Observações"];

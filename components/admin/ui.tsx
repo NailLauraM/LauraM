@@ -172,3 +172,21 @@ export function MoneyInput({ value, onChange, placeholder = "0,00", className = 
 export function PhoneInput({ value, onChange, intl, className = "", ...rest }: { value: string; onChange: (v: string) => void; intl?: boolean; className?: string } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
   return <input {...rest} className={`${inp} ${className}`} inputMode="tel" placeholder={intl ? "+55 (85) 99999-9999" : "(85) 99999-9999"} value={value} onChange={(e) => onChange(intl ? maskPhoneIntl(e.target.value) : maskPhone(e.target.value))} />;
 }
+
+/** Selos do cartão fidelidade em linhas proporcionais (10 selos = 5 em cima e 5 embaixo). Com `onPick`, cada selo vira um botão (uso da administradora). */
+export function SelosGrid({ meta, n, size = "md", onPick }: { meta: number; n: number; size?: "sm" | "md"; onPick?: (indice: number) => void }) {
+  const cols = meta > 5 ? Math.ceil(meta / 2) : meta;
+  const max = size === "sm" ? `${cols * 2.75}rem` : `${cols * 3.75}rem`;
+  return (
+    <div className="mx-auto mt-4 grid gap-2 sm:gap-2.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, maxWidth: max }}>
+      {Array.from({ length: meta }, (_, i) => {
+        const cheio = i < n;
+        const cls = `grid aspect-square w-full place-items-center rounded-full ${cheio ? "bg-cocoa text-white" : "border border-dashed border-cocoa/30 text-cocoa/60"}`;
+        const ic = <Icon name="star" className={size === "sm" ? "h-1/2 w-1/2" : "h-5 w-5 sm:h-6 sm:w-6"} />;
+        return onPick
+          ? <button key={i} type="button" onClick={() => onPick(i)} aria-label={cheio ? `Remover selo ${i + 1}` : `Adicionar selo ${i + 1}`} aria-pressed={cheio} className={`${cls} transition active:scale-95`}>{ic}</button>
+          : <span key={i} className={cls}>{ic}</span>;
+      })}
+    </div>
+  );
+}
