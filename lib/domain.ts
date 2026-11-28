@@ -20,7 +20,7 @@ export type Bloqueio = { id: string; inicio: string; fim: string; motivo: string
 export type Custo = { id: string; descricao: string; valor: number; tipo: "fixo" | "variavel"; data: string };
 export type Compra = { id: string; item: string; feito: boolean };
 export type Settings = {
-  instagram: string; whatsapp: string; whatsappMsg: string; fidelidadeMeta: number;
+  instagram: string; whatsapp: string; whatsappMsg: string; whatsappMsgFidelidade: string; fidelidadeMeta: number;
   sinalTipo: "percentual" | "fixo"; sinalValor: number; validadeMin: number; pixContingencia: string; textoQr: string;
   mpAmbiente: "teste" | "producao"; descricaoFatura: string;
 };
@@ -29,6 +29,7 @@ export const defaultSettings: Settings = {
   instagram: "nails.bylauramelo",
   whatsapp: "5585981073215",
   whatsappMsg: "Olá, Laura! Gostaria de falar sobre um atendimento.",
+  whatsappMsgFidelidade: "Olá, Laura! Completei meu cartão fidelidade e gostaria de resgatar meu presente.",
   fidelidadeMeta: 10,
   mpAmbiente: "teste", descricaoFatura: "LAURA NAILS",
   sinalTipo: "percentual", sinalValor: 50, validadeMin: 30, pixContingencia: "",

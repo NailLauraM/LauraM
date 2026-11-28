@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Btn } from "./admin/ui";
 
-const VIEW = 288; // lado da área de enquadramento (px)
+const VIEW_MAX = 288; // lado máximo da área de enquadramento (px)
 const OUT = 400;  // lado da imagem final (px)
 
 /** Recorte da foto de perfil: arraste para posicionar, use o zoom para ajustar. Devolve um JPEG quadrado (data URL). */
@@ -12,6 +12,8 @@ export default function CropFoto({ arquivo, onCancel, onDone }: { arquivo: File;
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [erro, setErro] = useState("");
   const [zoom, setZoom] = useState(1);
+  const [VIEW, setView] = useState(VIEW_MAX); // lado real da área (encolhe em telas estreitas, sempre quadrado)
+  const caixa = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x: 0, y: 0 }); // deslocamento do centro da imagem, em px da área
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
 
@@ -24,6 +26,14 @@ export default function CropFoto({ arquivo, onCancel, onDone }: { arquivo: File;
     return () => URL.revokeObjectURL(url);
   }, [arquivo]);
 
+  useEffect(() => {
+    const el = caixa.current; if (!el) return;
+    const medir = () => { const w = Math.floor(el.clientWidth); if (w > 0) setView(Math.min(VIEW_MAX, w)); };
+    medir();
+    const ro = new ResizeObserver(medir); ro.observe(el);
+    return () => ro.disconnect();
+  }, [erro]);
+
   const base = img ? VIEW / Math.min(img.width, img.height) : 1; // escala que cobre a área
   const esc = base * zoom;
   const limitar = (p: { x: number; y: number }, z = zoom) => {
@@ -31,6 +41,7 @@ export default function CropFoto({ arquivo, onCancel, onDone }: { arquivo: File;
     const mx = Math.max(0, (img.width * base * z - VIEW) / 2), my = Math.max(0, (img.height * base * z - VIEW) / 2);
     return { x: Math.min(mx, Math.max(-mx, p.x)), y: Math.min(my, Math.max(-my, p.y)) };
   };
+  const posL = limitar(pos);
   const mudarZoom = (z: number) => { setZoom(z); setPos((p) => limitar(p, z)); };
 
   function gerar() {
@@ -40,7 +51,7 @@ export default function CropFoto({ arquivo, onCancel, onDone }: { arquivo: File;
     const k = OUT / VIEW;
     ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, OUT, OUT);
     const w = img.width * esc * k, h = img.height * esc * k;
-    ctx.drawImage(img, OUT / 2 + pos.x * k - w / 2, OUT / 2 + pos.y * k - h / 2, w, h);
+    ctx.drawImage(img, OUT / 2 + posL.x * k - w / 2, OUT / 2 + posL.y * k - h / 2, w, h);
     onDone(c.toDataURL("image/jpeg", 0.85));
   }
 
@@ -58,15 +69,15 @@ export default function CropFoto({ arquivo, onCancel, onDone }: { arquivo: File;
         <h2 className="text-lg font-extrabold text-cocoa">Ajustar foto</h2>
         <p className="mt-0.5 text-sm text-cocoa/75">Arraste a foto e use o zoom para escolher o enquadramento.</p>
         {erro ? <p role="alert" className="mt-4 text-sm font-semibold text-rose-700">{erro}</p> : (
-          <div className="mx-auto mt-4 touch-none select-none overflow-hidden rounded-2xl bg-cocoa/10" style={{ width: VIEW, height: VIEW, maxWidth: "100%" }}>
-            <div className="relative h-full w-full cursor-grab active:cursor-grabbing" style={{ width: VIEW, height: VIEW }}
-              onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, px: pos.x, py: pos.y }; }}
+          <div ref={caixa} className="mx-auto mt-4 touch-none select-none overflow-hidden rounded-2xl bg-cocoa/10" style={{ width: "100%", maxWidth: VIEW_MAX, height: VIEW }}>
+            <div className="relative cursor-grab active:cursor-grabbing" style={{ width: VIEW, height: VIEW }}
+              onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, px: posL.x, py: posL.y }; }}
               onPointerMove={(e) => { const d = drag.current; if (d) setPos(limitar({ x: d.px + e.clientX - d.x, y: d.py + e.clientY - d.y })); }}
               onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
               {img && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={img.src} alt="" draggable={false} className="pointer-events-none absolute max-w-none"
-                  style={{ width: img.width * esc, height: img.height * esc, left: VIEW / 2 + pos.x - (img.width * esc) / 2, top: VIEW / 2 + pos.y - (img.height * esc) / 2 }} />
+                <img src={img.src} alt="" draggable={false} className="pointer-events-none absolute"
+                  style={{ maxWidth: "none", maxHeight: "none", width: img.width * esc, height: img.height * esc, left: VIEW / 2 + posL.x - (img.width * esc) / 2, top: VIEW / 2 + posL.y - (img.height * esc) / 2 }} />
               )}
               {/* escurece fora do círculo, que é como a foto aparece no perfil */}
               <div className="pointer-events-none absolute inset-0 rounded-full" style={{ boxShadow: "0 0 0 999px rgba(0,0,0,.5)", border: "2px solid rgba(255,255,255,.9)" }} />
