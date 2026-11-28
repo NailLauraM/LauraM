@@ -65,3 +65,9 @@
 /* Dias e horários indisponíveis: opacidade baixa + risco, legível nos dois temas */
 .indisp { cursor: not-allowed; pointer-events: none; opacity: 0.45; text-decoration: line-through; text-decoration-thickness: 2px; background-color: rgb(120 100 80 / 0.14); color: #5a4430; box-shadow: inset 0 0 0 1px rgb(120 100 80 / 0.25); }
 .dark .indisp { background-color: rgb(255 255 255 / 0.05); color: #efe3d2; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); opacity: 0.4; }
+
+/* anamnese: Sim = verde, Não = vermelho (contraste nos dois modos) */
+.badge-sim { background: #dcfce7; color: #166534; }
+.badge-nao { background: #fee2e2; color: #991b1b; }
+.dark .badge-sim { background: rgb(34 197 94 / 0.18); color: #86efac; }
+.dark .badge-nao { background: rgb(239 68 68 / 0.18); color: #fca5a5; }

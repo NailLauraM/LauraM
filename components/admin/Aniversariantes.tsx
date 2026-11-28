@@ -5,6 +5,16 @@ import { MESES, todayISO } from "@/lib/data";
 import { useClients } from "./Clientes";
 import { Card, Empty, Title, inp } from "./ui";
 
+// Texto da mensagem de parabéns (WhatsApp). Edite aqui para mudar o texto, o desconto ou a validade.
+const DESCONTO = "10%";
+const msgParabens = (nome: string) =>
+  `🎂✨ *Parabéns, ${nome}!* ✨🎂\n\n` +
+  `Hoje o dia é todo seu! 💖 A Laura M. Nail Designer te deseja um aniversário lindo, cheio de alegria e muitas conquistas. 🥳\n\n` +
+  `🎁 *Seu presente:*\n` +
+  `💅 Cupom de *${DESCONTO} OFF* em *1 serviço à sua escolha*!\n\n` +
+  `📅 Me chame aqui para escolher o serviço e agendar o seu horário.\n\n` +
+  `Com carinho, Laura 🤍`;
+
 export default function Aniversariantes() {
   const [clients] = useClients();
   const [m, setM] = useState(+todayISO().slice(5, 7));
@@ -20,7 +30,7 @@ export default function Aniversariantes() {
           return (<li key={c.whatsapp}><Card className="flex items-center gap-3"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-cocoa text-lg font-extrabold text-white">{dia}</span>
             <span className="min-w-0 flex-1"><span className="block truncate font-bold text-cocoa">{c.nome}</span><span className="block text-sm text-cocoa/75">Faz {idade} anos · {c.whatsapp}</span></span>
             <a className="shrink-0 rounded-full bg-sand px-3.5 py-2 text-xs font-semibold text-cocoa" target="_blank" rel="noopener noreferrer"
-              href={`https://wa.me/55${onlyDigits(c.whatsapp).replace(/^55/, "")}?text=${encodeURIComponent(`Parabéns, ${c.nome.split(" ")[0]}! 🎂 A Laura deseja um dia lindo!`)}`}>Parabenizar</a></Card></li>);
+              href={`https://wa.me/55${onlyDigits(c.whatsapp).replace(/^55/, "")}?text=${encodeURIComponent(msgParabens(c.nome.split(" ")[0]))}`}>Parabenizar</a></Card></li>);
         })}</ul>)}
     </div>
   );

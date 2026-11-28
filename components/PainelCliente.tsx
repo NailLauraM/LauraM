@@ -51,6 +51,7 @@ export default function PainelCliente() {
     <div className="relative min-h-dvh overflow-x-hidden">
       <div className="pointer-events-none fixed -right-24 top-10 h-96 w-96 rounded-full bg-beige/60 blur-3xl" />
       <header className="sticky top-0 z-30 flex items-center justify-between gap-2 bg-[#faf8f4]/80 px-4 py-2.5 backdrop-blur-xl">
+        <Link href="/" aria-label="Voltar ao início do site" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-cocoa text-white shadow-md"><Icon name="home" /></Link>
         <Link href="/"><Image src="/images/logo.png" alt="Laura M. Nail Designer" width={118} height={58} className="logo-adapt h-auto w-20" /></Link>
         <div className="flex items-center gap-1.5"><ThemeToggle compact /><UserMenu session={session} /></div>
       </header>
