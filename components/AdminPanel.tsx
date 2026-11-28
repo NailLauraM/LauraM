@@ -65,7 +65,7 @@ export default function AdminPanel({ initialTab = "Início" }: { initialTab?: st
   const nav = (anim: boolean) => (
     <nav aria-label="Menu do painel" className="flex h-full flex-col">
       <div className="px-5 pb-4 pt-6"><Image src="/images/logo.png" alt="Laura M. Nail Designer" width={118} height={58} className="h-auto w-28 brightness-0 invert" /></div>
-      <ul className="flex-1 space-y-1 overflow-y-auto px-3 [scrollbar-width:none]">
+      <ul className="flex-1 space-y-1 overflow-y-auto px-3 pb-5 [scrollbar-width:none]">
         {MENU.map((m, i) => (
           <motion.li key={m.id} initial={anim ? { opacity: 0, x: -18 } : false} animate={{ opacity: 1, x: 0 }} transition={{ delay: anim ? 0.1 + i * 0.045 : 0, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
             <button onClick={() => go(m.id)} aria-current={tab === m.id ? "page" : undefined}
@@ -74,14 +74,18 @@ export default function AdminPanel({ initialTab = "Início" }: { initialTab?: st
             </button>
           </motion.li>
         ))}
-      </ul>
-      <div className="px-3 pb-5 pt-3">
-        <button onClick={refresh} className="mb-1 flex w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-[15px] font-medium text-white/70 hover:bg-white/8">
+        <li>
+        <button onClick={refresh} className="flex w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-[15px] font-medium text-white/70 hover:bg-white/8">
           <motion.span animate={{ rotate: spin * 360 }} transition={{ duration: 0.7, ease: "easeInOut" }}><Icon name="refresh" className="h-[18px] w-[18px]" /></motion.span>Atualizar
         </button>
-        <Link href="/" className="mb-1 flex items-center gap-3 rounded-2xl px-4 py-2.5 text-[15px] font-medium text-white/70 hover:bg-white/8"><Icon name="home" className="h-[18px] w-[18px]" />Ver site</Link>
+        </li>
+        <li>
+        <Link href="/" className="flex items-center gap-3 rounded-2xl px-4 py-2.5 text-[15px] font-medium text-white/70 hover:bg-white/8"><Icon name="home" className="h-[18px] w-[18px]" />Ver site</Link>
+        </li>
+        <li>
         <button onClick={sair} className="flex w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-[15px] font-medium text-white/70 hover:bg-white/8"><Icon name="logout" className="h-[18px] w-[18px]" />Sair</button>
-      </div>
+        </li>
+      </ul>
     </nav>
   );
 
