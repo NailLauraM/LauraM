@@ -60,7 +60,7 @@ function Calendar({ value, onPick, isAvailable }: { value: string; onPick: (d: s
           const inMes = d.slice(0, 7) === mes; const ok = inMes && isAvailable(d); const sel = d === value;
           return (
             <button key={d} type="button" disabled={!ok} onClick={() => onPick(d)} aria-label={`${fmtDate(d)}${ok ? "" : " indisponível"}`}
-              className={`aspect-square min-w-0 rounded-xl text-sm font-semibold transition ${!inMes ? "invisible" : sel ? "bg-cocoa text-white shadow-md" : ok ? "bg-white/80 text-cocoa hover:bg-beige/60" : "cursor-not-allowed bg-gray-300/50 text-gray-500 line-through dark:bg-white/5 dark:text-white/30"}`}>
+              className={`aspect-square min-w-0 rounded-xl text-sm font-semibold transition ${!inMes ? "invisible" : sel ? "bg-cocoa text-white shadow-md" : ok ? "bg-white/80 text-cocoa hover:bg-beige/60" : "indisp"}`}>
               {d.slice(8)}
             </button>
           );
@@ -314,7 +314,7 @@ export default function Agendar() {
           <div className="grid grid-cols-4 gap-2">
             {TODOS_HORARIOS.map((h) => { const ok = livres.includes(h); return (
               <button key={h} type="button" disabled={!ok} onClick={() => setHora(h)} aria-pressed={hora === h}
-                className={`rounded-xl py-2.5 text-sm font-semibold transition ${hora === h ? "bg-cocoa text-white shadow-md" : ok ? "bg-white/80 text-cocoa ring-1 ring-cocoa/10 hover:bg-beige/60" : "cursor-not-allowed bg-gray-300/40 text-gray-500 line-through dark:bg-white/5 dark:text-white/30"}`}>{h}</button>); })}
+                className={`rounded-xl py-2.5 text-sm font-semibold transition ${hora === h ? "bg-cocoa text-white shadow-md" : ok ? "bg-white/80 text-cocoa ring-1 ring-cocoa/10 hover:bg-beige/60" : "indisp"}`}>{h}</button>); })}
           </div>
           <p className="mt-2 text-xs text-cocoa/70">Horários riscados estão ocupados ou indisponíveis. Almoço das 12h às 13h.</p>
         </div>
