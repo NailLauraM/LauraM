@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CARTELA, MAX_CORES, corPorCod } from "@/lib/cartela";
 import NailCor from "./NailCor";
+import { useScrollLock } from "@/lib/useScrollLock";
 
 /** Campo "Cores preferidas": mostra as cores escolhidas e abre a cartela de unhas 3D para escolher. */
 export default function CoresPreferidas({ value, onChange, legado, inputClass }: { value: string[]; onChange: (v: string[]) => void; legado?: string; inputClass: string }) {
@@ -42,12 +43,11 @@ function Seletor({ inicial, onCancel, onOk }: { inicial: string[]; onCancel: () 
   const [cheio, setCheio] = useState(false);
 
   useEffect(() => {
-    const o = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } };
     window.addEventListener("keydown", esc, true);
-    return () => { document.body.style.overflow = o; window.removeEventListener("keydown", esc, true); };
+    return () => window.removeEventListener("keydown", esc, true);
   }, [onCancel]);
+  useScrollLock(true);
 
   function alternar(cod: string) {
     setCheio(false);

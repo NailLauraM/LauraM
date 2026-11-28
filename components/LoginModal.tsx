@@ -6,6 +6,7 @@ import { CloseIcon, UserIcon } from "./Icons";
 import { login, setSession } from "@/lib/auth";
 import { goAdmin } from "@/lib/nav";
 import { maskPhone } from "@/lib/mask";
+import { useScrollLock } from "@/lib/useScrollLock";
 
 const input =
   "w-full min-w-0 max-w-full rounded-2xl border border-cocoa/15 bg-white/80 px-4 py-3 text-base text-cocoa placeholder:text-cocoa/35 outline-none focus:border-cocoa focus:ring-4 focus:ring-beige/60";
@@ -18,6 +19,7 @@ export default function LoginModal({ open, onClose, onSignup }: { open: boolean;
   const [forgot, setForgot] = useState(false);
   const [email, setEmail] = useState("");
   const [info, setInfo] = useState("");
+  useScrollLock(open);
 
   async function recover() {
     setBusy(true); setMsg(""); setInfo("");

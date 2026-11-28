@@ -47,7 +47,7 @@ export async function login(identifier: string, password: string): Promise<Sessi
   } catch { return { erro: "Sem conexão. Tente novamente." }; }
 }
 
-type R = "ok" | "duplicate" | { erro: string };
+type R = "ok" | "duplicate" | "duplicate-email" | { erro: string };
 
 /** Cadastro novo. Pelo site (cliente) cria também a sessão; pelo painel (admin) só grava o cadastro. */
 export async function saveClient(c: Client, adminMode: boolean): Promise<R> {
@@ -56,7 +56,7 @@ export async function saveClient(c: Client, adminMode: boolean): Promise<R> {
       ? await fetch("/api/data/clientes", { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ upsert: [c] }) })
       : await fetch("/api/auth/signup", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(c) });
     const j = await r.json().catch(() => ({}));
-    if (r.status === 409) return "duplicate";
+    if (r.status === 409) return /e-mail/i.test(String(j.erro ?? "")) ? "duplicate-email" : "duplicate";
     if (!r.ok) return { erro: j.erro ?? "Não foi possível salvar o cadastro." };
     if (!adminMode && j.session) { current = j.session; emit(); }
     return "ok";
@@ -67,7 +67,7 @@ export async function updateClient(c: Client): Promise<R> {
   try {
     const r = await fetch("/api/data/clientes", { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ upsert: [c] }) });
     const j = await r.json().catch(() => ({}));
-    if (r.status === 409) return "duplicate";
+    if (r.status === 409) return /e-mail/i.test(String(j.erro ?? "")) ? "duplicate-email" : "duplicate";
     return r.ok ? "ok" : { erro: j.erro ?? "Não foi possível salvar." };
   } catch { return { erro: "Sem conexão. A alteração NÃO foi salva." }; }
 }
@@ -78,3 +78,12 @@ export async function refreshSession() {
   emit();
 }
 export const goCliente = (aba = "agendamentos") => { window.location.href = `/cliente#${aba}`; };
+
+/** Confere se o e-mail já está cadastrado (aviso antecipado; o servidor confere de novo ao salvar). Em caso de falha de rede não bloqueia. */
+export async function emailDisponivel(email: string, exceto?: string): Promise<boolean> {
+  try {
+    const r = await fetch("/api/auth/email-disponivel", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ email, exceto }) });
+    const j = await r.json().catch(() => ({}));
+    return r.ok ? j.disponivel !== false : true;
+  } catch { return true; }
+}

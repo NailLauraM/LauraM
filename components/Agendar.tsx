@@ -210,7 +210,7 @@ export default function Agendar() {
             <button onClick={() => setLogin(true)} className="mt-3 text-sm font-semibold text-cocoa underline underline-offset-4">Já tenho cadastro</button>
           </div>
         )}
-        <SignupModal open={signup} onClose={() => setSignup(false)} />
+        <SignupModal open={signup} onClose={() => setSignup(false)} onLogin={() => { setSignup(false); setLogin(true); }} />
         <LoginModal open={login} onClose={() => setLogin(false)} onSignup={() => { setLogin(false); setSignup(true); }} />
       </>
     );
