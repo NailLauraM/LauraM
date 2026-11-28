@@ -226,7 +226,7 @@ function Configuracoes({ session }: { session: Session }) {
 
       <Card className="!p-5">
         <h2 className="mb-1 font-bold text-cocoa">Trocar senha</h2>
-        <p className="mb-3 text-xs text-cocoa/75">Se você nunca trocou, sua senha atual é a data de nascimento (ddmmaaaa). A nova precisa ter 8 ou mais caracteres, com letras e números.</p>
+        <p className="mb-3 text-xs text-cocoa/75">Se você nunca trocou, sua senha atual é a data de nascimento (ddmmaaaa). A nova senha precisa ter no mínimo 4 caracteres.</p>
         <div className="space-y-3">
           <Field label="Senha atual"><input className={inp} type="password" autoComplete="current-password" value={pw.atual} onChange={(e) => setPw((s) => ({ ...s, atual: e.target.value }))} /></Field>
           <Field label="Nova senha"><input className={inp} type="password" autoComplete="new-password" value={pw.nova} onChange={(e) => setPw((s) => ({ ...s, nova: e.target.value }))} /></Field>

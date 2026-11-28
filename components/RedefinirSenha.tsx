@@ -33,7 +33,7 @@ export default function RedefinirSenha() {
           <p className="mt-3 text-cocoa/85">Link inválido. Peça um novo em “Entrar” → “Esqueci minha senha”.</p>
         ) : (
           <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
-            <p className="text-sm text-cocoa/80">Use de 8 a 80 caracteres, com letras e números.</p>
+            <p className="text-sm text-cocoa/80">Escolha uma senha com no mínimo 4 caracteres.</p>
             <input className={inp} type="password" autoComplete="new-password" placeholder="Nova senha" value={senha} onChange={(e) => setSenha(e.target.value)} />
             <input className={inp} type="password" autoComplete="new-password" placeholder="Repita a nova senha" value={senha2} onChange={(e) => setSenha2(e.target.value)} />
             {msg && <p role="alert" className="text-sm font-semibold text-rose-700">{msg}</p>}
