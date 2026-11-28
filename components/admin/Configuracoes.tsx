@@ -6,6 +6,7 @@ import { K, type Settings, defaultSettings, useStore } from "@/lib/data";
 import { type PhotoKey, uploadImage, usePhotos } from "@/lib/photos";
 import { maskPhoneIntl } from "@/lib/mask";
 import FotoPerfil from "../FotoPerfil";
+import Lembretes from "./Lembretes";
 import { Btn, Card, Field, Title, inp, useConfirm, PhoneInput } from "./ui";
 
 const slots: { key: PhotoKey; label: string; hint: string }[] = [
@@ -53,6 +54,8 @@ export default function Configuracoes() {
         <Field label="Mensagem do WhatsApp para resgatar o presente" hint="Usada no botão que aparece para a cliente quando ela completa o cartão fidelidade."><textarea className={inp} rows={2} value={s.whatsappMsgFidelidade} onChange={(e) => up({ whatsappMsgFidelidade: e.target.value })} /></Field>
         <Field label="Selos para completar o cartão fidelidade"><input className={inp} inputMode="numeric" value={s.fidelidadeMeta} onChange={(e) => up({ fidelidadeMeta: Math.min(30, Math.max(1, parseInt(e.target.value) || 1)) })} /></Field>
       </Card>
+
+      <Lembretes s={s} up={up} />
 
       <section>
         <h2 className="mb-3 text-lg font-bold text-cocoa">Imagens da tela inicial</h2>

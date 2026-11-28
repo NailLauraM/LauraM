@@ -23,6 +23,7 @@ export type Settings = {
   instagram: string; whatsapp: string; whatsappMsg: string; whatsappMsgFidelidade: string; fidelidadeMeta: number;
   sinalTipo: "percentual" | "fixo"; sinalValor: number; validadeMin: number; pixContingencia: string; textoQr: string;
   mpAmbiente: "teste" | "producao"; descricaoFatura: string;
+  lembrete24h: boolean; lembrete3h: boolean; lembreteTexto24h: string; lembreteTexto3h: string;
 };
 
 export const defaultSettings: Settings = {
@@ -34,6 +35,9 @@ export const defaultSettings: Settings = {
   mpAmbiente: "teste", descricaoFatura: "LAURA NAILS",
   sinalTipo: "percentual", sinalValor: 50, validadeMin: 30, pixContingencia: "",
   textoQr: "Envie o sinal de {valor} via Pix e encaminhe o comprovante para nosso WhatsApp.",
+  lembrete24h: true, lembrete3h: true,
+  lembreteTexto24h: "Oi, {nome}! 💅 Passando para lembrar do seu horário amanhã, {data} às {hora}, para {servico}. Te espero! Se precisar remarcar, é só me avisar.",
+  lembreteTexto3h: "Oi, {nome}! Daqui a pouco é o seu horário: hoje às {hora}, para {servico}. Te espero! 💖",
 };
 
 export const defaultServicos: Servico[] = [
