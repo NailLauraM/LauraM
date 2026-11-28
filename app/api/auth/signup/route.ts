@@ -18,5 +18,5 @@ export async function POST(req: Request) {
   await recordFailure([ip]); // conta cada cadastro por IP (limite simples contra abuso)
   if (error) return error.code === "23505" ? err("Este WhatsApp já está cadastrado. Entre com seu celular e data de nascimento.", 409) : err("Não foi possível salvar o cadastro.", 500);
   const name = String(v.data.nome).split(" ")[0];
-  return json({ ok: true, session: { role: "client", name, phone } }, { cookie: makeCookie({ role: "client", name, phone }) });
+  return json({ ok: true, session: { role: "client", name, phone, cadastro: true } }, { cookie: makeCookie({ role: "client", name, phone }) });
 }

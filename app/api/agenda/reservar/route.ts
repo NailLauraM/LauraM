@@ -1,4 +1,4 @@
-import { err, json, onlyDigits, readSession, sameOrigin } from "@/lib/server/auth";
+import { err, json, onlyDigits, sessaoAtual, sameOrigin } from "@/lib/server/auth";
 import { configured, db } from "@/lib/server/db";
 import { expirarReservas, listar, type Rec } from "@/lib/server/records";
 import { defaultSettings, slotsDoDia, type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings } from "@/lib/domain";
@@ -11,7 +11,7 @@ const TAMANHOS = ["Decidir no atendimento", "Curto", "Médio", "Longo", "Extra l
 export async function POST(req: Request) {
   if (!configured()) return err("Serviço indisponível.", 503);
   if (!sameOrigin(req)) return err("Origem não permitida.", 403);
-  const s = readSession(req);
+  const s = await sessaoAtual(req);
   if (!s || (s.role !== "client" && s.role !== "admin")) return err("Faça login para agendar.", 401);
   let b: Record<string, unknown>;
   try { b = await req.json(); } catch { return err("Dados inválidos."); }

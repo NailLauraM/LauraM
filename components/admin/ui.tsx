@@ -146,14 +146,20 @@ export function DateField({ value, onChange, min, max, className = "" }: { value
   const [txt, setTxt] = useState<string | null>(null);
   const ref = useRef<HTMLInputElement>(null);
   const shown = txt ?? isoToBr(value);
-  const open = () => { const el = ref.current; if (!el) return; try { el.showPicker(); } catch { el.focus(); el.click(); } };
+  // O seletor nativo fica DENTRO do botão do calendário (transparente, tocável): o toque cai direto no
+  // <input type="date">, que é o único jeito que abre o calendário em todos os celulares (iOS/Android) e desktops.
+  const open = () => { try { ref.current?.showPicker?.(); } catch { /* o toque direto no input já abre */ } };
   return (
     <div className="relative">
-      <input className={`${inp} pr-12 ${className}`} inputMode="numeric" placeholder="dd/mm/aaaa" maxLength={10} value={shown} aria-label="Data"
+      <input className={`${inp} pr-14 ${className}`} inputMode="numeric" placeholder="dd/mm/aaaa" maxLength={10} value={shown} aria-label="Data"
         onChange={(e) => { const m = maskDate(e.target.value); setTxt(m); const iso = brToIso(m); if (iso) onChange(iso); else if (m === "") onChange(""); }}
         onBlur={() => setTxt(null)} />
-      <button type="button" aria-label="Abrir calendário" onClick={open} className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-sand text-cocoa"><Icon name="cal2" className="h-4 w-4" /></button>
-      <input ref={ref} type="date" tabIndex={-1} aria-hidden min={min} max={max} value={value} onChange={(e) => { setTxt(null); onChange(e.target.value); }} className="pointer-events-none absolute bottom-0 right-2 h-0 w-0 opacity-0" />
+      <span className="absolute right-1.5 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-sand text-cocoa">
+        <Icon name="cal2" className="h-4 w-4" />
+        <input ref={ref} type="date" aria-label="Abrir calendário" min={min} max={max} value={value} onClick={open}
+          onChange={(e) => { setTxt(null); onChange(e.target.value); }}
+          className="absolute inset-0 h-full w-full cursor-pointer rounded-full opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer" />
+      </span>
     </div>
   );
 }

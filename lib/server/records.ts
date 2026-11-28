@@ -8,9 +8,10 @@ export const ADMIN_ONLY = new Set(["custos", "compras", "clientes"]);
 export const COLLECTIONS = new Set(["servicos", "adicionais", "bloqueios", "doc", "custos", "compras", "clientes", "agenda"]);
 
 export async function listar(collection: string): Promise<Rec[]> {
-  const { data, error } = await db().from("records").select("data").eq("collection", collection).order("created_at", { ascending: true });
+  const { data, error } = await db().from("records").select("data, perfil").eq("collection", collection).order("created_at", { ascending: true });
   if (error) throw error;
-  return ((data ?? []) as { data: Rec }[]).map((r) => r.data);
+  // o perfil mora numa coluna própria; entra na leitura dos cadastros para a tela de edição (somente leitura)
+  return ((data ?? []) as { data: Rec; perfil: string }[]).map((r) => (collection === "clientes" ? { ...r.data, perfil: r.perfil } : r.data));
 }
 
 /** Libera os horários de reservas de Pix não pagas dentro do prazo (marca como canceladas). */

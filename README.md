@@ -7,3 +7,4 @@ Next.js 16 + Supabase. Todo acesso ao banco é feito por rotas de servidor (`app
 3. Primeiro acesso da administradora: abrir `/admin/configurar` e criar a senha com o `ADMIN_SETUP_CODE`.
 4. Pix: definir `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET`; no painel do Mercado Pago apontar o webhook para `SITE_URL/api/pix/webhook` (evento Pagamentos).
 5. Recuperação de senha: aplicar `supabase/migrations/20261128000002_password_resets.sql`. Variáveis: `SITE_URL`, `ADMIN_RECOVERY_EMAIL` (e-mail da administradora) e **uma** forma de envio: `RESEND_API_KEY` + `MAIL_FROM`, ou SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`; ex.: Gmail com senha de app).
+6. Painel do cliente e perfis: aplicar `supabase/migrations/20261128000003_perfil_cliente.sql` (coluna `perfil`; cadastros existentes seguem como `cliente`). Sem essa migração o login e a leitura de clientes falham.

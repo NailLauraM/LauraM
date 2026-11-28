@@ -40,7 +40,7 @@ export function makeCookie(s: Omit<Sess, "exp">, days = 30): string {
 }
 export const clearCookie = () => `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 
-export function readSession(req: Request): Sess | null {
+export function readSession(req: Pick<Request, "headers">): Sess | null {
   const raw = (req.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
   if (!raw) return null;
   const [p, sig] = raw.split(".");
@@ -50,6 +50,29 @@ export function readSession(req: Request): Sess | null {
   try { const s = JSON.parse(Buffer.from(p, "base64url").toString()) as Sess; return s.exp > Date.now() ? s : null; } catch { return null; }
 }
 export const isAdmin = (s: Sess | null) => s?.role === "admin";
+
+export type ClienteRow = { id: string; data: Record<string, unknown>; secret: string | null; perfil: "cliente" | "admin" };
+/** Busca o cadastro pelo celular (só dígitos). */
+export async function clientePorFone(phone: string): Promise<ClienteRow | null> {
+  if (!phone) return null;
+  const { data } = await db().from("records").select("id, data, secret, perfil").eq("collection", "clientes");
+  return ((data ?? []) as ClienteRow[]).find((r) => onlyDigits(String(r.data.whatsapp ?? "")) === phone) ?? null;
+}
+
+/**
+ * Sessão confiável: além de conferir a assinatura do cookie, confirma no banco que o cadastro existe
+ * e qual é o perfil AGORA. Assim, promover ou rebaixar alguém vale na hora, e um cookie antigo
+ * nunca mantém poder de administrador. A administradora principal (Laura) não tem cadastro de cliente.
+ */
+export async function sessaoAtual(req: Pick<Request, "headers">): Promise<Sess | null> {
+  const s = readSession(req);
+  if (!s) return null;
+  if (s.role === "admin" && !s.phone) return s;
+  if (!s.phone) return null;
+  const row = await clientePorFone(s.phone);
+  if (!row) return null;
+  return { ...s, role: row.perfil === "admin" ? "admin" : "client", name: String(row.data.nome ?? s.name).split(" ")[0] };
+}
 
 // Defesa extra contra CSRF: escritas só de requisições do próprio site.
 export function sameOrigin(req: Request): boolean {
