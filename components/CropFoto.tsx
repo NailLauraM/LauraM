@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Btn } from "./admin/ui";
 
 const VIEW = 288; // lado da área de enquadramento (px)
@@ -43,9 +44,17 @@ export default function CropFoto({ arquivo, onCancel, onDone }: { arquivo: File;
     onDone(c.toDataURL("image/jpeg", 0.85));
   }
 
-  return (
-    <div role="dialog" aria-modal="true" aria-label="Recortar foto" className="fixed inset-0 z-[80] grid place-items-center bg-black/60 p-4">
-      <div className="w-full max-w-sm rounded-3xl bg-[#faf8f4] p-5 shadow-2xl">
+  useEffect(() => {
+    const o = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = o; };
+  }, []);
+
+  // Portal no body: evita que o conteúdo da página (ou ancestrais com transform/blur) fique por cima do modal.
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Recortar foto" className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 p-4">
+      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-sm flex-col overflow-hidden rounded-3xl bg-[#faf8f4] shadow-2xl">
+        <div className="min-h-0 flex-1 overflow-y-auto p-5 pb-3">
         <h2 className="text-lg font-extrabold text-cocoa">Ajustar foto</h2>
         <p className="mt-0.5 text-sm text-cocoa/75">Arraste a foto e use o zoom para escolher o enquadramento.</p>
         {erro ? <p role="alert" className="mt-4 text-sm font-semibold text-rose-700">{erro}</p> : (
@@ -68,11 +77,13 @@ export default function CropFoto({ arquivo, onCancel, onDone }: { arquivo: File;
           <span className="shrink-0">Zoom</span>
           <input type="range" min={1} max={3} step={0.01} value={zoom} disabled={!img} onChange={(e) => mudarZoom(parseFloat(e.target.value))} aria-label="Zoom" className="w-full accent-[#4a321e]" />
         </label>
-        <div className="mt-5 flex justify-end gap-2">
+        </div>
+        <div className="flex shrink-0 justify-end gap-2 border-t border-cocoa/10 bg-[#faf8f4] px-5 py-4">
           <Btn kind="soft" onClick={onCancel}>Cancelar</Btn>
           <Btn onClick={gerar} disabled={!img}>Usar esta foto</Btn>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
