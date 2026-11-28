@@ -61,17 +61,8 @@ function YesNo({ label, value, onChange }: { label: string; value: YN; onChange:
   );
 }
 
-function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <h3 className="flex items-center gap-2.5 text-base font-bold text-cocoa">
-        <span className="grid h-6 w-6 place-items-center rounded-full bg-cocoa text-xs text-white">{n}</span>
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
-}
+const STEPS = ["Contato", "Sobre você", "Endereço", "Anamnese", "Preferências", "Confirmação"] as const;
+const STEP_TITLES = ["Como falamos com você?", "Conte um pouco sobre você", "Onde você mora?", "Ficha de anamnese", "Suas preferências", "Quase lá!"];
 
 const initial = {
   nome: "", whatsapp: "", email: "", nascimento: "", instagram: "", semInstagram: false,
@@ -89,6 +80,9 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
   const [saveErr, setSaveErr] = useState("");
   const [paleta, setPaleta] = useState<string[]>([]);
   const [perfil, setPerfil] = useState<"cliente" | "admin">("cliente");
+  const [step, setStep] = useState(0);
+  const [dir, setDir] = useState(1);
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -100,6 +94,7 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
       setYn((anamnese as Record<string, YN>) ?? {});
       setPaleta(lerCores((rest as Record<string, unknown>).coresCartela));
     }
+    setStep(0); setDir(1); setErrors({});
   }, [open, edit]);
 
   useEffect(() => {
@@ -111,12 +106,20 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
     return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", esc); };
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (!open) return;
+    titleRef.current?.focus({ preventScroll: true });
+    bodyRef.current?.scrollTo({ top: 0 });
+  }, [step, open]);
+
   const set = (k: keyof typeof initial) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setF((s) => ({ ...s, [k]: e.target.value }));
 
+  // Cada etapa valida só os seus campos; o envio final confere tudo de novo.
+  const STEP_FIELDS: string[][] = [["nome", "whatsapp", "email"], ["nascimento", "instagram"], [], [], [], []];
   function validate() {
     const e: Record<string, string> = {};
-    if (f.nome.trim().split(/\s+/).length < 2) e.nome = "Informe seu nome completo.";
+    if (f.nome.trim().split(/\s+/).length < 2) e.nome = "Informe seu nome completo (nome e sobrenome).";
     if (f.whatsapp.replace(/\D/g, "").length < 10) e.whatsapp = "Informe um WhatsApp válido com DDD.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) e.email = "Informe um e-mail válido.";
     if (!f.nascimento) e.nascimento = "Informe sua data de nascimento.";
@@ -124,13 +127,35 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
     if (!f.semInstagram && f.instagram && !/^@?[\w.]{1,30}$/.test(f.instagram)) e.instagram = "Use o formato @seuusuario.";
     return e;
   }
+  const stepOf = (key: string) => STEP_FIELDS.findIndex((l) => l.includes(key));
+  const stepErrors = (i: number) => Object.fromEntries(Object.entries(validate()).filter(([k]) => STEP_FIELDS[i].includes(k)));
+  const focusError = () => setTimeout(() => bodyRef.current?.querySelector<HTMLElement>("[data-error]")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+
+  function goTo(n: number) {
+    if (n === step || n < 0 || n >= STEPS.length) return;
+    if (n > step) { // avançar só passando pela validação de cada etapa
+      for (let i = step; i < n; i++) {
+        const e = stepErrors(i);
+        if (Object.keys(e).length) { setDir(1); setStep(i); setErrors(e); focusError(); return; }
+      }
+    }
+    setErrors({});
+    setDir(n > step ? 1 : -1);
+    setStep(n);
+  }
+
+  function next() {
+    if (step < STEPS.length - 1) goTo(step + 1);
+    else void submit();
+  }
 
   async function submit(ev?: { preventDefault: () => void }) {
     ev?.preventDefault();
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length) {
-      bodyRef.current?.querySelector<HTMLElement>("[data-error]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      const first = Math.min(...Object.keys(e).map(stepOf).filter((i) => i >= 0));
+      setDir(first > step ? 1 : -1); setStep(first); focusError();
       return;
     }
     // A senha do cliente é a data de nascimento; o servidor guarda apenas o hash.
@@ -140,7 +165,7 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
     setSaving(false);
     if (r === "duplicate") {
       setErrors({ whatsapp: "Este WhatsApp já está cadastrado. Se é você, use \"Entrar\" com celular e data de nascimento." });
-      bodyRef.current?.querySelector<HTMLElement>("[data-error]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setDir(-1); setStep(0); focusError();
       return;
     }
     if (typeof r === "object") { setSaveErr(r.erro); return; }
@@ -162,7 +187,7 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
 
   function close() {
     onClose();
-    setTimeout(() => { setDone(false); setErrors({}); setF(initial); setYn({}); setPaleta([]); }, 300);
+    setTimeout(() => { setDone(false); setErrors({}); setF(initial); setYn({}); setPaleta([]); setStep(0); setDir(1); setSaveErr(""); }, 300);
   }
 
   const souEu = !!edit && !!getSession()?.phone && onlyDigits(String(edit.whatsapp)) === getSession()?.phone;
@@ -196,102 +221,143 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
                 </div>
               </div>
             ) : (
-              <form onSubmit={submit} noValidate onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") e.preventDefault(); }} className="flex min-h-0 flex-1 flex-col">
-                <div ref={bodyRef} className="min-h-0 flex-1 space-y-7 overflow-y-auto overflow-x-hidden px-5 pb-6 pt-6 sm:px-8">
-                  <header className="pr-12">
-                    <p className="inline-flex items-center gap-1.5 rounded-full bg-beige/70 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-cocoa">
-                      <UserPlusIcon className="h-3.5 w-3.5" /> {edit ? "Editar cadastro" : adminMode ? "Cadastro pela Laura" : "Primeiro acesso"}
-                    </p>
-                    <h2 id="signup-title" className="mt-3 text-2xl font-extrabold leading-tight text-cocoa">{edit ? "Editar cliente" : adminMode ? "Cadastrar cliente" : "Vamos completar seu cadastro?"}</h2>
-                    <p className="mt-1.5 text-sm text-cocoa/85">Preencha os dados básicos e, se quiser, a ficha opcional. Isso agiliza seus próximos agendamentos.</p>
-                  </header>
-
-                  {adminMode && edit && (
-                    <div className="rounded-2xl border-2 border-cocoa/20 bg-white/70 p-4" data-testid="cargo">
-                      <p className="text-sm font-bold text-cocoa">Cargo</p>
-                      <div className="mt-2 flex rounded-full bg-sand p-0.5 text-sm font-semibold" role="radiogroup" aria-label="Cargo">
-                        {([["cliente", "Cliente"], ["admin", "Administradora"]] as const).map(([v, l]) => (
-                          <button key={v} type="button" role="radio" aria-checked={perfil === v} disabled={souEu} onClick={() => setPerfil(v)}
-                            className={`flex-1 rounded-full px-3 py-2 transition disabled:opacity-50 ${perfil === v ? "bg-cocoa text-white" : "text-cocoa/75"}`}>{l}</button>
-                        ))}
-                      </div>
-                      <p className="mt-2 text-xs text-cocoa/75">{souEu ? "Você não pode alterar o seu próprio cargo." : perfil === "admin" ? "Terá as mesmas permissões da Laura no painel administrativo (agenda, clientes, faturamento, configurações...)." : "Cliente: acessa apenas o painel da cliente (agendamentos, cartão fidelidade e configurações da conta)."}</p>
+              <form
+                onSubmit={(e) => { e.preventDefault(); next(); }} noValidate
+                onKeyDown={(e) => {
+                  const t = e.target as HTMLInputElement;
+                  if (e.key === "Enter" && t.tagName === "INPUT" && t.type !== "checkbox") { e.preventDefault(); if (!saving) next(); }
+                }}
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                <header className="px-5 pb-3 pr-16 pt-5 sm:px-8">
+                  <p className="inline-flex items-center gap-1.5 rounded-full bg-beige/70 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-cocoa">
+                    <UserPlusIcon className="h-3.5 w-3.5" /> {edit ? "Editar cadastro" : adminMode ? "Cadastro pela Laura" : "Primeiro acesso"}
+                  </p>
+                  <p id="signup-title" aria-live="polite" className="mt-2 text-xs font-semibold text-cocoa/70">Passo {step + 1} de {STEPS.length} · {STEPS[step]}</p>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-cocoa/10" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1}>
+                    <motion.div className="h-full rounded-full bg-cocoa" animate={{ width: `${((step + 1) / STEPS.length) * 100}%` }} transition={{ duration: 0.4, ease: "easeOut" }} />
+                  </div>
+                  {edit && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {STEPS.map((l, i) => (
+                        <button key={l} type="button" onClick={() => goTo(i)} aria-current={i === step ? "step" : undefined}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${i === step ? "bg-cocoa text-white" : "bg-sand text-cocoa/80 hover:bg-beige"}`}>{l}</button>
+                      ))}
                     </div>
                   )}
+                </header>
 
-                  <Section n={1} title="Dados pessoais">
-                    <p className="-mt-1 text-xs text-cocoa/75">Campos com * são obrigatórios.</p>
-                    <label className="block min-w-0"><Label required>Nome completo</Label>
-                      <input className={field} value={f.nome} onChange={set("nome")} autoComplete="name" />{err("nome")}</label>
-                    <label className="block min-w-0"><Label required>WhatsApp</Label>
-                      <input className={field} inputMode="tel" placeholder="(85) 99999-9999" value={f.whatsapp}
-                        onChange={(e) => setF((s) => ({ ...s, whatsapp: maskPhone(e.target.value) }))} autoComplete="tel" />{err("whatsapp")}</label>
-                    <label className="block min-w-0"><Label required>E-mail</Label>
-                      <input className={field} type="email" placeholder="voce@exemplo.com" value={f.email} onChange={set("email")} autoComplete="email" />{err("email")}</label>
-                    <label className="block min-w-0"><Label required>Data de nascimento</Label>
-                      <DateField value={f.nascimento} max={new Date().toISOString().slice(0, 10)} onChange={(v) => setF((x) => ({ ...x, nascimento: v }))} />
-                      <span className="mt-1 block text-xs text-cocoa/70">Formato dd/mm/aaaa · ou toque no calendário</span>{err("nascimento")}</label>
-                    <div>
-                      <label className="block min-w-0"><Label>@ do Instagram</Label>
-                        <input className={`${field} disabled:opacity-40`} placeholder="@seuusuario" disabled={f.semInstagram} value={f.instagram} onChange={set("instagram")} />{err("instagram")}</label>
-                      <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm text-cocoa/80">
-                        <input type="checkbox" className="h-4 w-4 accent-[#4a321e]" checked={f.semInstagram}
-                          onChange={(e) => setF((s) => ({ ...s, semInstagram: e.target.checked, instagram: e.target.checked ? "" : s.instagram }))} />
-                        Não possuo Instagram
-                      </label>
-                    </div>
-                    <div className="block min-w-0"><Label>Cores preferidas</Label><CoresPreferidas inputClass={field} value={paleta} onChange={setPaleta} legado={f.cores} /></div>
-                    <label className="block min-w-0"><Label>Profissão</Label><input className={field} value={f.profissao} onChange={set("profissao")} /></label>
-                    <label className="block min-w-0"><Label>Como conheceu o Studio?</Label><input className={field} value={f.origem} onChange={set("origem")} /></label>
-                    <label className="block min-w-0"><Label>Endereço</Label><input className={field} value={f.endereco} onChange={set("endereco")} autoComplete="street-address" /></label>
-                    <div className="grid min-w-0 grid-cols-2 gap-3">
-                      <label className="block min-w-0"><Label>Bairro</Label><input className={field} value={f.bairro} onChange={set("bairro")} /></label>
-                      <label className="block min-w-0"><Label>Cidade</Label><input className={field} value={f.cidade} onChange={set("cidade")} /></label>
-                    </div>
-                    <label className="block w-28"><Label>Estado</Label><input className={field} placeholder="CE" maxLength={2} value={f.estado}
-                      onChange={(e) => setF((s) => ({ ...s, estado: e.target.value.toUpperCase() }))} /></label>
-                  </Section>
+                <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-6 pt-2 sm:px-8">
+                  <AnimatePresence mode="wait" initial={false} custom={dir}>
+                    <motion.div key={step} initial={{ opacity: 0, x: dir * 32 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -32 }} transition={{ duration: 0.25, ease: "easeOut" }} className="space-y-4">
+                      <div>
+                        <h2 ref={titleRef} tabIndex={-1} className="text-2xl font-extrabold leading-tight text-cocoa outline-none">{edit && step === 0 ? "Editar cliente" : STEP_TITLES[step]}</h2>
+                        {step === 0 && <p className="mt-1.5 text-sm text-cocoa/85">Leva só alguns minutos e agiliza seus próximos agendamentos. Campos com * são obrigatórios.</p>}
+                      </div>
 
-                  <Section n={2} title="Aviso sobre a anamnese">
-                    <div className="rounded-2xl border border-beige bg-beige/30 p-4">
-                      <p className="text-sm font-bold text-cocoa">A anamnese é opcional, mas muito importante.</p>
-                      <p className="mt-1 text-sm leading-relaxed text-cocoa/75">Recomendamos preencher o que você souber. Essas informações ajudam a Laura a conhecer melhor suas unhas e preparar um atendimento mais adequado e personalizado.</p>
-                    </div>
-                  </Section>
+                      {step === 0 && (<>
+                        {adminMode && edit && (
+                          <div className="rounded-2xl border-2 border-cocoa/20 bg-white/70 p-4" data-testid="cargo">
+                            <p className="text-sm font-bold text-cocoa">Cargo</p>
+                            <div className="mt-2 flex rounded-full bg-sand p-0.5 text-sm font-semibold" role="radiogroup" aria-label="Cargo">
+                              {([["cliente", "Cliente"], ["admin", "Administradora"]] as const).map(([v, l]) => (
+                                <button key={v} type="button" role="radio" aria-checked={perfil === v} disabled={souEu} onClick={() => setPerfil(v)}
+                                  className={`flex-1 rounded-full px-3 py-2 transition disabled:opacity-50 ${perfil === v ? "bg-cocoa text-white" : "text-cocoa/75"}`}>{l}</button>
+                              ))}
+                            </div>
+                            <p className="mt-2 text-xs text-cocoa/75">{souEu ? "Você não pode alterar o seu próprio cargo." : perfil === "admin" ? "Terá as mesmas permissões da Laura no painel administrativo (agenda, clientes, faturamento, configurações...)." : "Cliente: acessa apenas o painel da cliente (agendamentos, cartão fidelidade e configurações da conta)."}</p>
+                          </div>
+                        )}
+                        <label className="block min-w-0"><Label required>Nome completo</Label>
+                          <input className={field} value={f.nome} onChange={set("nome")} autoComplete="name" />{err("nome")}</label>
+                        <label className="block min-w-0"><Label required>WhatsApp</Label>
+                          <input className={field} inputMode="tel" placeholder="(85) 99999-9999" value={f.whatsapp}
+                            onChange={(e) => setF((s) => ({ ...s, whatsapp: maskPhone(e.target.value) }))} autoComplete="tel" />{err("whatsapp")}</label>
+                        <label className="block min-w-0"><Label required>E-mail</Label>
+                          <input className={field} type="email" placeholder="voce@exemplo.com" value={f.email} onChange={set("email")} autoComplete="email" />{err("email")}</label>
+                      </>)}
 
-                  <Section n={3} title="Anamnese">
-                    <p className="-mt-1 text-xs text-cocoa/75">Responda apenas o que desejar.</p>
-                    <div className="space-y-2">
-                      {anamnese.map(([k, l]) => (
-                        <div key={k}>
-                          <YesNo label={l} value={yn[k] ?? ""} onChange={(v) => setYn((s) => ({ ...s, [k]: v }))} />
-                          {k === "medicamento" && yn[k] === "sim" && (
-                            <label className="mt-2 block"><Label>Qual medicamento utiliza?</Label>
-                              <input className={field} value={f.medicamentoQual} onChange={set("medicamentoQual")} /></label>
-                          )}
+                      {step === 1 && (<>
+                        <label className="block min-w-0"><Label required>Data de nascimento</Label>
+                          <DateField value={f.nascimento} max={new Date().toISOString().slice(0, 10)} onChange={(v) => setF((x) => ({ ...x, nascimento: v }))} />
+                          <span className="mt-1 block text-xs text-cocoa/70">Formato dd/mm/aaaa · ou toque no calendário. Ela será sua senha de acesso.</span>{err("nascimento")}</label>
+                        <div>
+                          <label className="block min-w-0"><Label>@ do Instagram</Label>
+                            <input className={`${field} disabled:opacity-40`} placeholder="@seuusuario" disabled={f.semInstagram} value={f.instagram} onChange={set("instagram")} />{err("instagram")}</label>
+                          <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm text-cocoa/80">
+                            <input type="checkbox" className="h-4 w-4 accent-[#4a321e]" checked={f.semInstagram}
+                              onChange={(e) => setF((s) => ({ ...s, semInstagram: e.target.checked, instagram: e.target.checked ? "" : s.instagram }))} />
+                            Não possuo Instagram
+                          </label>
                         </div>
-                      ))}
-                    </div>
-                    <label className="block min-w-0"><Label>Alergias a esmaltes, cosméticos ou outras substâncias</Label>
-                      <textarea className={field} rows={2} value={f.alergias} onChange={set("alergias")} /></label>
-                    <label className="block min-w-0"><Label>Outras informações importantes</Label>
-                      <textarea className={field} rows={2} value={f.outras} onChange={set("outras")} /></label>
-                  </Section>
+                        <label className="block min-w-0"><Label>Profissão</Label><input className={field} value={f.profissao} onChange={set("profissao")} /></label>
+                        <label className="block min-w-0"><Label>Como conheceu o Studio?</Label><input className={field} value={f.origem} onChange={set("origem")} /></label>
+                      </>)}
 
-                  <Section n={4} title="Autorizações">
-                    <p className="-mt-1 text-xs text-cocoa/75">Todas opcionais.</p>
-                    <div className="space-y-2">
-                      {autorizacoes.map(([k, l]) => (
-                        <YesNo key={k} label={l} value={yn[k] ?? ""} onChange={(v) => setYn((s) => ({ ...s, [k]: v }))} />
-                      ))}
-                    </div>
-                  </Section>
+                      {step === 2 && (<>
+                        <p className="text-xs text-cocoa/75">Opcional. Pode pular esta etapa.</p>
+                        <label className="block min-w-0"><Label>Endereço</Label><input className={field} value={f.endereco} onChange={set("endereco")} autoComplete="street-address" /></label>
+                        <div className="grid min-w-0 grid-cols-2 gap-3">
+                          <label className="block min-w-0"><Label>Bairro</Label><input className={field} value={f.bairro} onChange={set("bairro")} /></label>
+                          <label className="block min-w-0"><Label>Cidade</Label><input className={field} value={f.cidade} onChange={set("cidade")} /></label>
+                        </div>
+                        <label className="block w-28"><Label>Estado</Label><input className={field} placeholder="CE" maxLength={2} value={f.estado}
+                          onChange={(e) => setF((s) => ({ ...s, estado: e.target.value.toUpperCase() }))} /></label>
+                      </>)}
+
+                      {step === 3 && (<>
+                        <div className="rounded-2xl border border-beige bg-beige/30 p-4">
+                          <p className="text-sm font-bold text-cocoa">A anamnese é opcional, mas muito importante.</p>
+                          <p className="mt-1 text-sm leading-relaxed text-cocoa/75">Recomendamos preencher o que você souber. Essas informações ajudam a Laura a conhecer melhor suas unhas e preparar um atendimento mais adequado e personalizado.</p>
+                        </div>
+                        <div className="space-y-2">
+                          {anamnese.map(([k, l]) => (
+                            <div key={k}>
+                              <YesNo label={l} value={yn[k] ?? ""} onChange={(v) => setYn((s) => ({ ...s, [k]: v }))} />
+                              {k === "medicamento" && yn[k] === "sim" && (
+                                <label className="mt-2 block"><Label>Qual medicamento utiliza?</Label>
+                                  <input className={field} value={f.medicamentoQual} onChange={set("medicamentoQual")} /></label>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        <label className="block min-w-0"><Label>Alergias a esmaltes, cosméticos ou outras substâncias</Label>
+                          <textarea className={field} rows={2} value={f.alergias} onChange={set("alergias")} /></label>
+                        <label className="block min-w-0"><Label>Outras informações importantes</Label>
+                          <textarea className={field} rows={2} value={f.outras} onChange={set("outras")} /></label>
+                      </>)}
+
+                      {step === 4 && (<>
+                        <p className="text-xs text-cocoa/75">Opcional. Ajuda a Laura a sugerir o que combina com você.</p>
+                        <div className="block min-w-0"><Label>Cores preferidas</Label><CoresPreferidas inputClass={field} value={paleta} onChange={setPaleta} legado={f.cores} /></div>
+                      </>)}
+
+                      {step === 5 && (<>
+                        <dl className="space-y-1.5 rounded-2xl bg-sand/70 p-4 text-sm text-cocoa">
+                          <div className="flex justify-between gap-3"><dt className="text-cocoa/70">Nome</dt><dd className="min-w-0 truncate font-semibold">{f.nome || "—"}</dd></div>
+                          <div className="flex justify-between gap-3"><dt className="text-cocoa/70">WhatsApp</dt><dd className="font-semibold">{f.whatsapp || "—"}</dd></div>
+                          <div className="flex justify-between gap-3"><dt className="text-cocoa/70">E-mail</dt><dd className="min-w-0 truncate font-semibold">{f.email || "—"}</dd></div>
+                          <div className="flex justify-between gap-3"><dt className="text-cocoa/70">Nascimento</dt><dd className="font-semibold">{f.nascimento ? f.nascimento.split("-").reverse().join("/") : "—"}</dd></div>
+                        </dl>
+                        <p className="text-xs text-cocoa/75">Autorizações (todas opcionais):</p>
+                        <div className="space-y-2">
+                          {autorizacoes.map(([k, l]) => (
+                            <YesNo key={k} label={l} value={yn[k] ?? ""} onChange={(v) => setYn((s) => ({ ...s, [k]: v }))} />
+                          ))}
+                        </div>
+                      </>)}
+                    </motion.div>
+                  </AnimatePresence>
                 </div>
 
                 {saveErr && <p role="alert" className="bg-[#faf8f4] px-5 pb-2 text-sm font-semibold text-rose-700 sm:px-8">{saveErr}</p>}
                 <footer className="flex gap-3 border-t border-cocoa/10 bg-[#faf8f4] px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-8">
-                  <button type="button" onClick={close} className="h-12 flex-1 rounded-full border border-cocoa/25 text-sm font-semibold text-cocoa transition hover:bg-sand">Agora não</button>
-                  <button type="button" disabled={saving} onClick={() => submit()} className="h-12 flex-[1.5] rounded-full bg-cocoa text-sm font-semibold text-white shadow-lg shadow-cocoa/25 transition active:scale-[0.98] disabled:opacity-60">{saving ? "Salvando..." : edit ? "Salvar alterações" : "Concluir cadastro"}</button>
+                  {step === 0
+                    ? <button type="button" onClick={close} className="h-12 flex-1 rounded-full border border-cocoa/25 text-sm font-semibold text-cocoa transition hover:bg-sand">Agora não</button>
+                    : <button type="button" onClick={() => goTo(step - 1)} className="h-12 flex-1 rounded-full border border-cocoa/25 text-sm font-semibold text-cocoa transition hover:bg-sand">Voltar</button>}
+                  <button type="submit" disabled={saving} className="h-12 flex-[1.5] rounded-full bg-cocoa text-sm font-semibold text-white shadow-lg shadow-cocoa/25 transition active:scale-[0.98] disabled:opacity-60">
+                    {step < STEPS.length - 1 ? "Avançar" : saving ? "Salvando..." : edit ? "Salvar alterações" : "Concluir cadastro"}
+                  </button>
                 </footer>
               </form>
             )}
