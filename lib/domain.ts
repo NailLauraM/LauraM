@@ -71,3 +71,10 @@ export function slotsDoDia(data: string, duracao: number, agenda: Agendamento[],
   }
   return out;
 }
+
+/** Selos do cartão fidelidade: atendimentos pagos em serviço participante + ajuste manual da administradora (pode ser negativo). */
+export function totalSelos(agenda: Agendamento[], ajuste: unknown, meta: number): number {
+  const auto = agenda.filter((a) => a.fidelidade && a.pago === "total" && a.status !== "cancelado").length;
+  const adj = typeof ajuste === "number" && Number.isFinite(ajuste) ? Math.trunc(ajuste) : 0;
+  return Math.max(0, Math.min(Math.max(1, meta), auto + adj));
+}

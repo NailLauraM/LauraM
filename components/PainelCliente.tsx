@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { type Agendamento, K, brl, defaultSettings, fmtDate, todayISO, useList, useStore, type Settings } from "@/lib/data";
-import { SESSION_EVENT, type Session, getSession, onlyDigits, refreshSession } from "@/lib/auth";
+import { type Agendamento, K, totalSelos, brl, defaultSettings, fmtDate, todayISO, useList, useStore, type Settings } from "@/lib/data";
+import { SESSION_EVENT, type Client, type Session, getSession, onlyDigits, refreshSession } from "@/lib/auth";
 import ThemeToggle from "./ThemeToggle";
 import FotoPerfil from "./FotoPerfil";
 import UserMenu from "./UserMenu";
-import { Btn, Card, Empty, Field, Icon, inp } from "./admin/ui";
+import { Btn, Card, Empty, Field, Icon, SelosGrid, inp } from "./admin/ui";
 
 const ABAS = [
   { id: "agendamentos", label: "Meus agendamentos", icon: "calendar" },
@@ -52,7 +52,7 @@ export default function PainelCliente() {
         <div className="flex items-center gap-1.5"><ThemeToggle compact /><UserMenu session={session} /></div>
       </header>
       <main className="relative mx-auto w-full min-w-0 max-w-3xl px-4 pb-16 pt-4 sm:px-6">
-        <nav aria-label="Minha conta" className="mb-5 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+        <nav aria-label="Minha conta" className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 py-3 [scrollbar-width:none] sm:-mx-6 sm:px-6 after:block after:w-2 after:shrink-0 after:content-['']">
           {ABAS.map((a) => (
             <button key={a.id} onClick={() => ir(a.id)} aria-current={aba === a.id ? "page" : undefined}
               className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition ${aba === a.id ? "bg-cocoa text-white shadow-md shadow-cocoa/20" : "bg-white/55 text-cocoa ring-1 ring-white/70"}`}>
@@ -113,17 +113,17 @@ function Agendamentos({ phone }: { phone: string }) {
 function Fidelidade({ phone }: { phone: string }) {
   const meus = useMeusAgendamentos(phone);
   const [cfg] = useStore<Settings>(K.settings, defaultSettings);
+  const [clientes] = useList<Client>("laura:clientes", []);
   const meta = Math.max(1, cfg.fidelidadeMeta);
-  const total = meus.filter((a) => a.fidelidade && a.pago === "total" && a.status !== "cancelado").length;
-  const n = Math.min(total, meta);
+  const eu = clientes.find((c) => onlyDigits(String(c.whatsapp)) === onlyDigits(phone));
+  const n = totalSelos(meus, eu?.selosAjuste, meta);
   const falta = meta - n;
   return (
     <section className="space-y-5">
       <div><h1 className="text-2xl font-extrabold text-cocoa">Cartão fidelidade</h1><p className="mt-0.5 text-sm text-cocoa/75">Cada atendimento pago em serviço participante vira um selo.</p></div>
       <Card className="!p-5">
         <div className="flex items-center justify-between"><p className="font-bold text-cocoa">Seus selos</p><span className="text-sm font-bold text-cocoa/85">{n}/{meta}</span></div>
-        <div className="mt-4 flex flex-wrap gap-2.5">{Array.from({ length: meta }, (_, i) => (
-          <span key={i} className={`grid h-11 w-11 place-items-center rounded-full ${i < n ? "bg-cocoa text-white" : "border border-dashed border-cocoa/30 text-cocoa/60"}`}><Icon name="star" className="h-5 w-5" /></span>))}</div>
+        <SelosGrid meta={meta} n={n} />
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-sand"><div className="h-full rounded-full bg-cocoa transition-all" style={{ width: `${(n / meta) * 100}%` }} /></div>
         <p className="mt-3 rounded-xl bg-beige/70 px-3 py-2 text-sm font-semibold text-cocoa">{falta <= 0 ? "Cartão completo! Fale com a Laura para resgatar seu presente." : `Faltam ${falta} ${falta === 1 ? "selo" : "selos"} para completar o cartão.`}</p>
       </Card>

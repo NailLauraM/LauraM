@@ -3,7 +3,7 @@ import { configured, db } from "@/lib/server/db";
 import { expirarReservas, listar, type Rec } from "@/lib/server/records";
 import { defaultSettings, slotsDoDia, type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings } from "@/lib/domain";
 
-const FORMATOS = ["Quadrada", "Quadrada oval", "Bailarina", "Oval", "Almond", "Stiletto"];
+const FORMATOS = ["Quadrada", "Almond", "Stiletto"];
 const TAMANHOS = ["Decidir no atendimento", "Curto", "Médio", "Longo", "Extra longo"];
 
 // Cria a reserva. Preço, duração e disponibilidade são recalculados AQUI, no servidor:
