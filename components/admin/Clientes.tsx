@@ -64,7 +64,7 @@ export default function Clientes() {
             <ul className="grid gap-1.5">
               {Object.entries(an).filter(([, v]) => v).map(([k, v]) => (
                 <li key={k} className="flex items-center justify-between gap-3 rounded-xl bg-sand/70 px-3 py-2 text-sm"><span className="min-w-0 text-cocoa">{ANAMNESE[k] ?? k}</span>
-                  <span className={`shrink-0 font-bold ${v === "sim" ? "text-rose-800" : "text-cocoa/75"}`}>{v === "sim" ? "Sim" : "Não"}</span></li>
+                  <span className={`shrink-0 rounded-full px-3 py-0.5 text-xs font-bold ${v === "sim" ? "badge-sim" : "badge-nao"}`}>{v === "sim" ? "Sim" : "Não"}</span></li>
               ))}
             </ul>
           )}

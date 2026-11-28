@@ -77,14 +77,9 @@ export default function AdminPanel({ initialTab = "Início" }: { initialTab?: st
           </motion.li>
         ))}
         <motion.li {...entrada(MENU.length)}>
-        <button onClick={refresh} className="flex w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-[15px] font-medium text-white/70 hover:bg-white/8">
-          <motion.span animate={{ rotate: spin * 360 }} transition={{ duration: 0.7, ease: "easeInOut" }}><Icon name="refresh" className="h-[18px] w-[18px]" /></motion.span>Atualizar
-        </button>
-        </motion.li>
-        <motion.li {...entrada(MENU.length + 1)}>
         <Link href="/" className="flex items-center gap-3 rounded-2xl px-4 py-2.5 text-[15px] font-medium text-white/70 hover:bg-white/8"><Icon name="home" className="h-[18px] w-[18px]" />Ver site</Link>
         </motion.li>
-        <motion.li {...entrada(MENU.length + 2)}>
+        <motion.li {...entrada(MENU.length + 1)}>
         <button onClick={sair} className="flex w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-[15px] font-medium text-white/70 hover:bg-white/8"><Icon name="logout" className="h-[18px] w-[18px]" />Sair</button>
         </motion.li>
       </ul>
@@ -127,7 +122,10 @@ export default function AdminPanel({ initialTab = "Início" }: { initialTab?: st
           <UserMenu session={session} />
         </div>
       </header>
-      <div className="fixed right-6 top-5 z-30 hidden items-center gap-2 lg:flex"><ThemeToggle /><UserMenu session={session} /></div>
+      <div className="fixed right-6 top-5 z-30 hidden items-center gap-2 lg:flex">
+        <button aria-label="Atualizar informações" onClick={refresh} className="grid h-11 w-11 place-items-center rounded-full border border-white/60 bg-white/40 text-cocoa shadow-md backdrop-blur-xl">
+          <motion.span animate={{ rotate: spin * 360 }} transition={{ duration: 0.7, ease: "easeInOut" }}><Icon name="refresh" /></motion.span>
+        </button><ThemeToggle /><UserMenu session={session} /></div>
 
       <AnimatePresence>
         {open && (
