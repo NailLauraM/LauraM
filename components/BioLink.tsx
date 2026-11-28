@@ -10,10 +10,10 @@ import SignupModal from "./SignupModal";
 import LoginModal from "./LoginModal";
 import Carousel from "./Carousel";
 import ThemeToggle from "./ThemeToggle";
-import { SESSION_EVENT, type Session, getSession, setSession } from "@/lib/auth";
+import UserMenu from "./UserMenu";
+import { SESSION_EVENT, type Session, getSession } from "@/lib/auth";
 import { usePhotos } from "@/lib/photos";
 import { useSiteLinks } from "@/lib/data";
-import { goAdmin } from "@/lib/nav";
 
 const container: Variants = { hidden: {}, show: { transition: { staggerChildren: 0.12, delayChildren: 0.08 } } };
 const item: Variants = {
@@ -76,13 +76,7 @@ export default function BioLink() {
           {session ? (
             <nav className="flex items-center gap-1.5 sm:gap-2" aria-label="Conta">
               <ThemeToggle compact />
-              <span className={`flex h-10 max-w-[130px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold text-cocoa lg:h-11 lg:max-w-none lg:px-5 lg:text-sm ${glass}`}>
-                <UserIcon className="h-4 w-4 shrink-0" /><span className="truncate">Olá, {session.name}</span>
-              </span>
-              {session.role === "admin" && (
-                <button onClick={goAdmin} className="h-10 rounded-full bg-cocoa px-4 text-[13px] font-bold text-white lg:h-11 lg:px-6 lg:text-sm">Painel</button>
-              )}
-              <button onClick={() => setSession(null)} className="h-10 rounded-full px-2 text-[13px] font-semibold text-cocoa/85 underline underline-offset-4 lg:text-sm">Sair</button>
+              <UserMenu session={session} />
             </nav>
           ) : (
           <nav className="flex items-center gap-1.5 sm:gap-2" aria-label="Conta">

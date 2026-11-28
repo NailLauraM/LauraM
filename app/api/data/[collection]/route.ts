@@ -1,4 +1,4 @@
-import { err, isAdmin, json, readSession, sameOrigin } from "@/lib/server/auth";
+import { err, isAdmin, json, sameOrigin, sessaoAtual } from "@/lib/server/auth";
 import { configured, db } from "@/lib/server/db";
 import { COLLECTIONS, expirarReservas, listar, visivelPara, type Rec } from "@/lib/server/records";
 import { senhaDoCliente, validarCliente } from "@/lib/server/clientes";
@@ -10,7 +10,7 @@ export async function GET(req: Request, { params }: Ctx) {
   if (!COLLECTIONS.has(collection)) return err("Coleção desconhecida.", 404);
   if (!configured()) return err("Serviço indisponível.", 503);
   if (collection === "agenda") await expirarReservas();
-  const rows = visivelPara(collection, await listar(collection), readSession(req));
+  const rows = visivelPara(collection, await listar(collection), await sessaoAtual(req));
   if (!rows) return err("Acesso negado.", 403);
   return json({ rows });
 }
@@ -21,7 +21,7 @@ export async function PUT(req: Request, { params }: Ctx) {
   if (!COLLECTIONS.has(collection)) return err("Coleção desconhecida.", 404);
   if (!configured()) return err("Serviço indisponível.", 503);
   if (!sameOrigin(req)) return err("Origem não permitida.", 403);
-  if (!isAdmin(readSession(req))) return err("Acesso negado.", 403);
+  if (!isAdmin(await sessaoAtual(req))) return err("Acesso negado.", 403);
   let b: { upsert?: Rec[]; remove?: string[] };
   try { b = await req.json(); } catch { return err("Dados inválidos."); }
   const upsert = Array.isArray(b.upsert) ? b.upsert.slice(0, 200) : [];
@@ -35,8 +35,13 @@ export async function PUT(req: Request, { params }: Ctx) {
     if (collection === "clientes") {
       const v = validarCliente(rec);
       if (!v.ok) return err(v.erro);
-      data = { ...v.data, id: rec.id, criadoEm: (rec.criadoEm as string) ?? new Date().toISOString() } as Rec;
-      secret = await senhaDoCliente(String(v.data.nascimento));
+      const { data: ex } = await db().from("records").select("data").eq("collection", "clientes").eq("id", rec.id).maybeSingle();
+      const antes = (ex as { data: Rec } | null)?.data;
+      // foto e origem do cadastro continuam como estavam; o perfil só muda em /api/admin/perfil
+      data = { ...v.data, id: rec.id, criadoEm: (antes?.criadoEm as string) ?? (rec.criadoEm as string) ?? new Date().toISOString(),
+        ...(antes?.foto ? { foto: antes.foto } : {}), ...(antes?.criadoPor ? { criadoPor: antes.criadoPor } : {}) } as Rec;
+      // a senha só é (re)definida em cadastro novo ou se a data de nascimento mudou; editar outros dados NÃO apaga a senha que a cliente escolheu
+      if (!antes || antes.nascimento !== v.data.nascimento) secret = await senhaDoCliente(String(v.data.nascimento));
     }
     if (collection === "agenda" && !(rec.data && rec.hora && rec.duracao)) return err("Agendamento incompleto.");
     const row: Record<string, unknown> = { collection, id: rec.id, data };

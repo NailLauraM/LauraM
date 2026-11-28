@@ -1,4 +1,4 @@
-import { err, json, onlyDigits, readSession, sameOrigin } from "@/lib/server/auth";
+import { err, json, onlyDigits, sessaoAtual, sameOrigin } from "@/lib/server/auth";
 import { configured } from "@/lib/server/db";
 import { getAgendamento, getSettings, mpDate, mpToken, salvarAgendamento, simulacaoLigada, sinalDe } from "@/lib/server/pix";
 import { listar } from "@/lib/server/records";
@@ -6,7 +6,7 @@ import { listar } from "@/lib/server/records";
 export async function POST(req: Request) {
   if (!configured()) return err("Serviço indisponível.", 503);
   if (!sameOrigin(req)) return err("Origem não permitida.", 403);
-  const s = readSession(req);
+  const s = await sessaoAtual(req);
   if (!s) return err("Faça login.", 401);
   const { id } = (await req.json().catch(() => ({}))) as { id?: string };
   const a = id ? await getAgendamento(String(id)) : null;

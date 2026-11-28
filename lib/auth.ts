@@ -1,7 +1,7 @@
 // Autenticação real: o servidor confere a senha (hash scrypt) e entrega um cookie httpOnly assinado.
 // O navegador só guarda uma cópia do nome/papel para montar a tela; a segurança fica no servidor.
 
-export type Session = { role: "admin" | "client"; name: string; phone?: string };
+export type Session = { role: "admin" | "client"; name: string; phone?: string; foto?: string; cadastro?: boolean };
 export type Client = Record<string, unknown> & { id: string; nome: string; whatsapp: string; criadoEm: string };
 
 export const SESSION_EVENT = "laura:session-change";
@@ -64,3 +64,10 @@ export async function updateClient(c: Client): Promise<R> {
     return r.ok ? "ok" : { erro: j.erro ?? "Não foi possível salvar." };
   } catch { return { erro: "Sem conexão. A alteração NÃO foi salva." }; }
 }
+
+/** Recarrega a sessão do servidor (foto, nome, perfil). */
+export async function refreshSession() {
+  try { const j = await (await fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" })).json(); current = j.session ?? null; } catch { /* mantém a atual */ }
+  emit();
+}
+export const goCliente = (aba = "agendamentos") => { window.location.href = `/cliente#${aba}`; };

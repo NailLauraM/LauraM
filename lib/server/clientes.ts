@@ -15,8 +15,9 @@ export function validarCliente(raw: Record<string, unknown>): { ok: true; data: 
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return { ok: false, erro: "Informe um e-mail válido." };
   if (!isoDate(nascimento) || nascimento < "1900-01-01" || nascimento > new Date().toISOString().slice(0, 10)) return { ok: false, erro: "Informe uma data de nascimento válida." };
   // Campos opcionais: copiados com limite de tamanho; nada de campos de controle vindos do navegador.
-  const { senhaHash: _a, secret: _b, ...rest } = raw as Record<string, unknown>;
-  void _a; void _b;
+  // perfil/foto/id/criadoPor são controlados só pelo servidor (nunca aceitos do formulário).
+  const rest: Record<string, unknown> = { ...raw };
+  for (const k of ["senhaHash", "secret", "perfil", "foto", "criadoPor", "role"]) delete rest[k];
   const data: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(rest)) {
     if (typeof v === "string") data[k] = v.slice(0, 500);

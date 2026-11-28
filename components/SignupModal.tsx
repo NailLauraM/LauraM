@@ -5,7 +5,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CheckIcon, CloseIcon, UserPlusIcon } from "./Icons";
 import { maskPhone } from "@/lib/mask";
 import { DateField } from "./admin/ui";
-import { type Client, saveClient, updateClient } from "@/lib/auth";
+import { type Client, getSession, onlyDigits, saveClient, updateClient } from "@/lib/auth";
+import { refreshData } from "@/lib/data";
 
 type YN = "sim" | "nao" | "";
 
@@ -84,12 +85,14 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
   const bodyRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [saveErr, setSaveErr] = useState("");
+  const [perfil, setPerfil] = useState<"cliente" | "admin">("cliente");
 
   useEffect(() => {
     if (!open) return;
     if (edit) {
-      const { anamnese, criadoEm: _c, ...rest } = edit as Record<string, unknown>;
+      const { anamnese, criadoEm: _c, perfil: p0, ...rest } = edit as Record<string, unknown>;
       void _c;
+      setPerfil(p0 === "admin" ? "admin" : "cliente");
       setF({ ...initial, ...(rest as Partial<typeof initial>) });
       setYn((anamnese as Record<string, YN>) ?? {});
     }
@@ -138,6 +141,17 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
     }
     if (typeof r === "object") { setSaveErr(r.erro); return; }
     setSaveErr("");
+    // Perfil de acesso (só no painel da administradora; o servidor confere de novo que quem pede é administrador)
+    if (edit && adminMode && perfil !== (edit.perfil === "admin" ? "admin" : "cliente") && !souEu) {
+      setSaving(true);
+      try {
+        const pr = await fetch("/api/admin/perfil", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ id: edit.id, perfil }) });
+        const pj = await pr.json().catch(() => ({}));
+        if (!pr.ok) { setSaving(false); setSaveErr(`Dados salvos, mas o perfil não mudou: ${pj.erro ?? "tente novamente."}`); return; }
+      } catch { setSaving(false); setSaveErr("Dados salvos, mas o perfil não mudou (sem conexão)."); return; }
+      await refreshData("clientes");
+      setSaving(false);
+    }
     if (edit) onSaved?.(edit.whatsapp, rec);
     setDone(true);
   }
@@ -147,6 +161,7 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
     setTimeout(() => { setDone(false); setErrors({}); setF(initial); setYn({}); }, 300);
   }
 
+  const souEu = !!edit && !!getSession()?.phone && onlyDigits(String(edit.whatsapp)) === getSession()?.phone;
   const err = (k: string) => errors[k] && <p data-error className="mt-1 text-xs font-medium text-rose-700">{errors[k]}</p>;
 
   return (
@@ -219,6 +234,20 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
                     <label className="block w-28"><Label>Estado</Label><input className={field} placeholder="CE" maxLength={2} value={f.estado}
                       onChange={(e) => setF((s) => ({ ...s, estado: e.target.value.toUpperCase() }))} /></label>
                   </Section>
+
+                  {adminMode && edit && (
+                    <Section n={0} title="Perfil de acesso">
+                      <div className="rounded-2xl border border-beige bg-beige/30 p-4">
+                        <div className="flex rounded-full bg-white p-0.5 text-sm font-semibold" role="radiogroup" aria-label="Perfil de acesso">
+                          {([["cliente", "Cliente"], ["admin", "Administradora"]] as const).map(([v, l]) => (
+                            <button key={v} type="button" role="radio" aria-checked={perfil === v} disabled={souEu} onClick={() => setPerfil(v)}
+                              className={`flex-1 rounded-full px-3 py-2 transition disabled:opacity-50 ${perfil === v ? "bg-cocoa text-white" : "text-cocoa/75"}`}>{l}</button>
+                          ))}
+                        </div>
+                        <p className="mt-2 text-xs text-cocoa/75">{souEu ? "Você não pode alterar o seu próprio perfil." : perfil === "admin" ? "Terá acesso a TODOS os menus do painel (agenda, clientes, faturamento, configurações...)." : "Acessa apenas o painel da cliente: agendamentos, cartão fidelidade e configurações da conta."}</p>
+                      </div>
+                    </Section>
+                  )}
 
                   <Section n={2} title="Aviso sobre a anamnese">
                     <div className="rounded-2xl border border-beige bg-beige/30 p-4">
