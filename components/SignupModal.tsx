@@ -202,6 +202,19 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
                     <p className="mt-1.5 text-sm text-cocoa/85">Preencha os dados básicos e, se quiser, a ficha opcional. Isso agiliza seus próximos agendamentos.</p>
                   </header>
 
+                  {adminMode && edit && (
+                    <div className="rounded-2xl border-2 border-cocoa/20 bg-white/70 p-4" data-testid="cargo">
+                      <p className="text-sm font-bold text-cocoa">Cargo</p>
+                      <div className="mt-2 flex rounded-full bg-sand p-0.5 text-sm font-semibold" role="radiogroup" aria-label="Cargo">
+                        {([["cliente", "Cliente"], ["admin", "Administradora"]] as const).map(([v, l]) => (
+                          <button key={v} type="button" role="radio" aria-checked={perfil === v} disabled={souEu} onClick={() => setPerfil(v)}
+                            className={`flex-1 rounded-full px-3 py-2 transition disabled:opacity-50 ${perfil === v ? "bg-cocoa text-white" : "text-cocoa/75"}`}>{l}</button>
+                        ))}
+                      </div>
+                      <p className="mt-2 text-xs text-cocoa/75">{souEu ? "Você não pode alterar o seu próprio cargo." : perfil === "admin" ? "Terá as mesmas permissões da Laura no painel administrativo (agenda, clientes, faturamento, configurações...)." : "Cliente: acessa apenas o painel da cliente (agendamentos, cartão fidelidade e configurações da conta)."}</p>
+                    </div>
+                  )}
+
                   <Section n={1} title="Dados pessoais">
                     <p className="-mt-1 text-xs text-cocoa/75">Campos com * são obrigatórios.</p>
                     <label className="block min-w-0"><Label required>Nome completo</Label>
@@ -234,20 +247,6 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved }:
                     <label className="block w-28"><Label>Estado</Label><input className={field} placeholder="CE" maxLength={2} value={f.estado}
                       onChange={(e) => setF((s) => ({ ...s, estado: e.target.value.toUpperCase() }))} /></label>
                   </Section>
-
-                  {adminMode && edit && (
-                    <Section n={0} title="Perfil de acesso">
-                      <div className="rounded-2xl border border-beige bg-beige/30 p-4">
-                        <div className="flex rounded-full bg-white p-0.5 text-sm font-semibold" role="radiogroup" aria-label="Perfil de acesso">
-                          {([["cliente", "Cliente"], ["admin", "Administradora"]] as const).map(([v, l]) => (
-                            <button key={v} type="button" role="radio" aria-checked={perfil === v} disabled={souEu} onClick={() => setPerfil(v)}
-                              className={`flex-1 rounded-full px-3 py-2 transition disabled:opacity-50 ${perfil === v ? "bg-cocoa text-white" : "text-cocoa/75"}`}>{l}</button>
-                          ))}
-                        </div>
-                        <p className="mt-2 text-xs text-cocoa/75">{souEu ? "Você não pode alterar o seu próprio perfil." : perfil === "admin" ? "Terá acesso a TODOS os menus do painel (agenda, clientes, faturamento, configurações...)." : "Acessa apenas o painel da cliente: agendamentos, cartão fidelidade e configurações da conta."}</p>
-                      </div>
-                    </Section>
-                  )}
 
                   <Section n={2} title="Aviso sobre a anamnese">
                     <div className="rounded-2xl border border-beige bg-beige/30 p-4">

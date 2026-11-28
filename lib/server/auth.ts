@@ -38,7 +38,7 @@ export function makeCookie(s: Omit<Sess, "exp">, days = 30): string {
   const flags = `Path=/; HttpOnly; SameSite=Lax; Max-Age=${days * 86400}${process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
   return `${COOKIE}=${payload}.${mac(payload)}; ${flags}`;
 }
-export const clearCookie = () => `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+export const clearCookie = () => `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT${process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
 
 export function readSession(req: Pick<Request, "headers">): Sess | null {
   const raw = (req.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);

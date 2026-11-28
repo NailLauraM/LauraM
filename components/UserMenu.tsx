@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { type Session, goCliente, setSession } from "@/lib/auth";
-import { goAdmin, goHome } from "@/lib/nav";
+import { type Session, goCliente, logout } from "@/lib/auth";
+import { goAdmin } from "@/lib/nav";
 import { Icon } from "./admin/ui";
 
 export function Avatar({ foto, nome, className = "h-10 w-10 text-sm" }: { foto?: string; nome: string; className?: string }) {
@@ -34,7 +34,7 @@ export default function UserMenu({ session }: { session: Session }) {
     ] : []),
     { label: "Agendar horário", icon: "sparkles", on: () => { window.location.href = "/agendar"; } },
   ];
-  const sair = () => { setSession(null); goHome(); };
+  const sair = () => { void logout(); };
 
   return (
     <div ref={box} className="relative">

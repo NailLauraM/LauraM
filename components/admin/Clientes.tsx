@@ -38,7 +38,7 @@ export default function Clientes() {
         <ul className="grid gap-3 sm:grid-cols-2">
           {list.map((c) => (
             <li key={c.whatsapp}><button onClick={() => setSel(c)} className="w-full text-left"><Card className="transition hover:ring-cocoa/20">
-              <p className="truncate font-bold text-cocoa">{c.nome}</p>
+              <p className="truncate font-bold text-cocoa">{c.nome}{c.perfil === "admin" && <span className="ml-2 rounded-full bg-beige/80 px-2 py-0.5 align-middle text-[10px] font-bold uppercase text-cocoa">ADM</span>}</p>
               <p className="truncate text-sm text-cocoa/80">{c.whatsapp} · {s(c.email)}</p>
             </Card></button></li>
           ))}
@@ -53,7 +53,7 @@ export default function Clientes() {
             href={`https://wa.me/55${onlyDigits(sel.whatsapp).replace(/^55/, "")}`}>WhatsApp</a></>}>
         {sel && <>
           <dl>
-            {row("WhatsApp", sel.whatsapp)}{row("E-mail", s(sel.email))}{row("Nascimento", fmtDate(s(sel.nascimento)))}
+            {row("Cargo", sel.perfil === "admin" ? "Administradora" : "Cliente")}{row("WhatsApp", sel.whatsapp)}{row("E-mail", s(sel.email))}{row("Nascimento", fmtDate(s(sel.nascimento)))}
             {row("Instagram", sel.semInstagram ? "Não possui" : s(sel.instagram))}{row("Cores preferidas", s(sel.cores))}{row("Profissão", s(sel.profissao))}
             {row("Como conheceu", s(sel.origem))}{row("Endereço", [sel.endereco, sel.bairro, sel.cidade, sel.estado].map(s).filter(Boolean).join(", "))}
           </dl>

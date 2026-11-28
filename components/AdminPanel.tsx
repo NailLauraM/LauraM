@@ -6,8 +6,8 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { refreshData, useErroGravacao } from "@/lib/data";
 import ThemeToggle from "./ThemeToggle";
-import { type Session, SESSION_EVENT, getSession, setSession } from "@/lib/auth";
-import { goHome } from "@/lib/nav";
+import { type Session, SESSION_EVENT, getSession, logout } from "@/lib/auth";
+import UserMenu from "./UserMenu";
 import { Icon } from "./admin/ui";
 import Inicio from "./admin/Inicio";
 import Agenda from "./admin/Agenda";
@@ -47,7 +47,7 @@ export default function AdminPanel({ initialTab = "Início" }: { initialTab?: st
     setSpin((n) => n + 1); setRk((n) => n + 1);
     void refreshData(); window.dispatchEvent(new Event(SESSION_EVENT));
   };
-  const sair = () => { setSession(null); goHome(); };
+  const sair = () => { void logout(); };
 
   if (session === undefined) return null;
   if (session?.role !== "admin") {
@@ -117,9 +117,10 @@ export default function AdminPanel({ initialTab = "Início" }: { initialTab?: st
             <motion.span animate={{ rotate: spin * 360 }} transition={{ duration: 0.7, ease: "easeInOut" }}><Icon name="refresh" /></motion.span>
           </button>
           <ThemeToggle className="!shadow-none" />
+          <UserMenu session={session} />
         </div>
       </header>
-      <div className="fixed right-6 top-5 z-30 hidden lg:block"><ThemeToggle /></div>
+      <div className="fixed right-6 top-5 z-30 hidden items-center gap-2 lg:flex"><ThemeToggle /><UserMenu session={session} /></div>
 
       <AnimatePresence>
         {open && (

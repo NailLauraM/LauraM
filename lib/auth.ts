@@ -31,6 +31,13 @@ export function setSession(s: Session | null) {
   emit();
 }
 
+/** Encerra a sessão: ESPERA o servidor apagar o cookie antes de sair da página (senão o navegador cancela o pedido). */
+export async function logout(): Promise<void> {
+  try { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin", cache: "no-store" }); } catch { /* segue mesmo assim */ }
+  current = null; started = true;
+  window.location.replace("/");
+}
+
 export async function login(identifier: string, password: string): Promise<Session | { erro: string }> {
   try {
     const r = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ id: identifier, password }) });

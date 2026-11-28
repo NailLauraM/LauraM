@@ -1,5 +1,5 @@
-import { err, json } from "@/lib/server/auth";
-import { db } from "@/lib/server/db";
+import { err, isAdmin, json, sameOrigin, sessaoAtual } from "@/lib/server/auth";
+import { configured, db } from "@/lib/server/db";
 import { contaLogada } from "@/lib/server/conta";
 
 // Foto de perfil da própria cliente: JPEG já reduzido no navegador (até ~400 KB), guardado no Storage.
@@ -9,7 +9,40 @@ async function gravar(id: string, data: Record<string, unknown>, foto: string | 
 }
 const caminhoDe = (url: unknown) => (typeof url === "string" ? /\/site\/(avatars\/[\w.-]+\.jpg)$/.exec(url)?.[1] : undefined);
 
+// A administradora principal (Laura) não tem cadastro de cliente: a foto dela fica no documento "perfil-admin".
+async function principal(req: Request) {
+  if (!configured() || !sameOrigin(req)) return null;
+  const s = await sessaoAtual(req);
+  return isAdmin(s) && !s?.phone ? s : null;
+}
+async function fotoAdmin(): Promise<string | undefined> {
+  const { data } = await db().from("records").select("data").eq("collection", "doc").eq("id", "perfil-admin").maybeSingle();
+  const f = (data as { data?: { foto?: string } } | null)?.data?.foto; return typeof f === "string" ? f : undefined;
+}
+const gravarAdmin = (foto: string | null) => db().from("records").upsert({ collection: "doc", id: "perfil-admin", data: { id: "perfil-admin", ...(foto ? { foto } : {}) } }, { onConflict: "collection,id" });
+
+function lerJpeg(dataUrl: unknown): Buffer | null {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(typeof dataUrl === "string" ? dataUrl : "");
+  if (!m) return null;
+  const bytes = Buffer.from(m[1], "base64");
+  return bytes.length > 400_000 || bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 ? null : bytes;
+}
+
 export async function POST(req: Request) {
+  if (await principal(req)) {
+    const { dataUrl } = (await req.json().catch(() => ({}))) as { dataUrl?: string };
+    const bytes = lerJpeg(dataUrl);
+    if (!bytes) return err("Imagem inválida ou grande demais.", 413);
+    const path = `avatars/laura-${Date.now()}.jpg`;
+    const { error } = await db().storage.from("site").upload(path, bytes, { contentType: "image/jpeg", cacheControl: "31536000" });
+    if (error) return err("Não foi possível enviar a foto.", 500);
+    const url = db().storage.from("site").getPublicUrl(path).data.publicUrl;
+    const antiga = caminhoDe(await fotoAdmin());
+    const r = await gravarAdmin(url);
+    if (r.error) return err("Não foi possível salvar a foto.", 500);
+    if (antiga) await db().storage.from("site").remove([antiga]);
+    return json({ ok: true, foto: url });
+  }
   const c = await contaLogada(req, true);
   if ("resp" in c) return c.resp;
   const { dataUrl } = (await req.json().catch(() => ({}))) as { dataUrl?: string };
@@ -29,6 +62,13 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  if (await principal(req)) {
+    const antiga = caminhoDe(await fotoAdmin());
+    const r = await gravarAdmin(null);
+    if (r.error) return err("Não foi possível remover a foto.", 500);
+    if (antiga) await db().storage.from("site").remove([antiga]);
+    return json({ ok: true });
+  }
   const c = await contaLogada(req, true);
   if ("resp" in c) return c.resp;
   const r = await gravar(c.row.id, c.row.data, null);
