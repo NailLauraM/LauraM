@@ -22,8 +22,8 @@ export async function POST(req: Request) {
   const a = Buffer.from(String(b.codigo ?? "")), c = Buffer.from(setup);
   if (a.length !== c.length || !timingSafeEqual(a, c)) { await recordFailure([key]); return err("Código de configuração incorreto.", 401); }
   const senha = String(b.senha ?? "");
-  if (senha.length < 10 || !/[a-z]/.test(senha) || !/[A-Z]/.test(senha) || !/\d/.test(senha) || /^laura2104\.?$/i.test(senha)) {
-    return err("Use uma senha forte: mínimo 10 caracteres, com maiúscula, minúscula e número.");
+  if (senha.length < 4 || senha.length > 80 || /^laura2104\.?$/i.test(senha)) {
+    return err("Use uma senha com no mínimo 4 caracteres.");
   }
   const { data: ex } = await db().from("admin_auth").select("id").eq("id", true).maybeSingle();
   if (ex) return err("A senha já foi definida. Para trocar, entre no painel.", 409);

@@ -32,7 +32,6 @@ export async function consumirToken(token: string): Promise<{ kind: "client" | "
 
 /** Regra de senha nova (clientes e administradora). */
 export function senhaValida(s: string): string | null {
-  if (s.length < 8 || s.length > 80) return "Use uma senha de 8 a 80 caracteres.";
-  if (!/[A-Za-z]/.test(s) || !/\d/.test(s)) return "A senha precisa ter letras e números.";
+  if (s.length < 4 || s.length > 80) return "Use uma senha com no mínimo 4 caracteres.";
   return null;
 }

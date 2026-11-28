@@ -34,7 +34,7 @@ export default function SetupAdmin() {
         {estado === "definida" && <p className="mt-3 text-cocoa/85">{ok ? "Senha definida com sucesso." : "A senha já foi definida."} Entre pela tela inicial, em “Entrar”, com o usuário <b>Laura</b>.</p>}
         {estado === "livre" && (
           <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
-            <p className="text-sm text-cocoa/80">Crie a senha de acesso ao painel. Use no mínimo 10 caracteres, com maiúscula, minúscula e número. Guarde em um gerenciador de senhas.</p>
+            <p className="text-sm text-cocoa/80">Crie a senha de acesso ao painel. Use no mínimo 4 caracteres. Guarde em um gerenciador de senhas.</p>
             <input className={inp} type="password" autoComplete="off" placeholder="Código de configuração" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
             <input className={inp} type="password" autoComplete="new-password" placeholder="Nova senha" value={senha} onChange={(e) => setSenha(e.target.value)} />
             <input className={inp} type="password" autoComplete="new-password" placeholder="Repita a nova senha" value={senha2} onChange={(e) => setSenha2(e.target.value)} />
