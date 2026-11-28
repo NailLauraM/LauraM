@@ -1,0 +1,73 @@
+export const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+export const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+export const num = (v: string) => { const n = parseFloat(String(v).replace(/\./g, "").replace(",", ".")); return isNaN(n) ? 0 : n; };
+export const todayISO = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Fortaleza" });
+export const monthISO = (d = todayISO()) => d.slice(0, 7);
+export const fmtDate = (iso: string) => iso ? iso.split("-").reverse().join("/") : "";
+export const MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+export const DIAS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+export const addDays = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toLocaleDateString("sv-SE"); };
+export const dow = (iso: string) => new Date(iso + "T12:00:00").getDay();
+
+export type Servico = { id: string; nome: string; preco: number; duracao: number; fidelidade: boolean; ativo: boolean };
+export type Adicional = { id: string; nome: string; preco: number; duracao: number };
+export type Agendamento = {
+  id: string; clienteNome: string; clienteWhats: string; servicoId: string; servicoNome: string; adicionais: string[];
+  data: string; hora: string; duracao: number; valor: number; pago: "nao" | "sinal" | "total"; status: "agendado" | "concluido" | "cancelado"; fidelidade: boolean; criadoEm: string;
+  expira?: string; formato?: string; tamanho?: string; obs?: string; origem?: "site" | "painel"; adicionaisNomes?: string[];
+};
+export type Bloqueio = { id: string; inicio: string; fim: string; motivo: string };
+export type Custo = { id: string; descricao: string; valor: number; tipo: "fixo" | "variavel"; data: string };
+export type Compra = { id: string; item: string; feito: boolean };
+export type Settings = {
+  instagram: string; whatsapp: string; whatsappMsg: string; fidelidadeMeta: number;
+  sinalTipo: "percentual" | "fixo"; sinalValor: number; validadeMin: number; pixContingencia: string; textoQr: string;
+  mpAmbiente: "teste" | "producao"; descricaoFatura: string;
+};
+
+export const defaultSettings: Settings = {
+  instagram: "nails.bylauramelo",
+  whatsapp: "5585981073215",
+  whatsappMsg: "Olá, Laura! Gostaria de falar sobre um atendimento.",
+  fidelidadeMeta: 10,
+  mpAmbiente: "teste", descricaoFatura: "LAURA NAILS",
+  sinalTipo: "percentual", sinalValor: 50, validadeMin: 30, pixContingencia: "",
+  textoQr: "Envie o sinal de {valor} via Pix e encaminhe o comprovante para nosso WhatsApp.",
+};
+
+export const defaultServicos: Servico[] = [
+  { id: "sv1", nome: "Esmaltação em gel", preco: 80, duracao: 60, fidelidade: true, ativo: true },
+  { id: "sv2", nome: "Alongamento em gel", preco: 150, duracao: 150, fidelidade: true, ativo: true },
+  { id: "sv3", nome: "Manutenção", preco: 110, duracao: 120, fidelidade: false, ativo: true },
+];
+export const defaultAdicionais: Adicional[] = [
+  { id: "ad1", nome: "Nail art simples", preco: 20, duracao: 20 },
+  { id: "ad2", nome: "Decoração com pedrarias", preco: 30, duracao: 30 },
+];
+
+export const K = {
+  servicos: "laura:servicos", adicionais: "laura:adicionais", agenda: "laura:agenda", bloqueios: "laura:bloqueios",
+  custos: "laura:custos", compras: "laura:compras", settings: "laura:settings",
+};
+
+export const horaAgora = () => new Date().toLocaleTimeString("sv-SE", { timeZone: "America/Fortaleza", hour12: false }).slice(0, 5);
+export const TODOS_HORARIOS = Array.from({ length: 20 }, (_, i) => `${String(8 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+
+/** Reservas do site que não foram pagas dentro do prazo deixam de segurar o horário. */
+const segura = (a: Agendamento) => a.status !== "cancelado" && !(a.pago === "nao" && a.expira && Date.parse(a.expira) < Date.now());
+
+export function slotsDoDia(data: string, duracao: number, agenda: Agendamento[], bloqueios: Bloqueio[], ignoreId?: string) {
+  if (bloqueios.some((b) => data >= b.inicio && data <= b.fim)) return [];
+  const toMin = (h: string) => +h.slice(0, 2) * 60 + +h.slice(3);
+  const busy = agenda.filter((a) => a.data === data && segura(a) && a.id !== ignoreId).map((a) => [toMin(a.hora), toMin(a.hora) + a.duracao]);
+  const agora = data === todayISO() ? toMin(horaAgora()) : -1;
+  const out: string[] = [];
+  for (let m = 8 * 60; m + duracao <= 18 * 60; m += 30) {
+    const end = m + duracao;
+    if (m <= agora) continue;
+    if (m < 13 * 60 && end > 12 * 60) continue; // almoço 12h-13h
+    if (busy.some(([s, e]) => m < e && end > s)) continue;
+    out.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+  }
+  return out;
+}

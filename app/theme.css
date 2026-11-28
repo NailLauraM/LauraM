@@ -1,0 +1,63 @@
+/* Tema claro/escuro e animações. Compartilhado entre o app Next e a prévia. */
+.dark {
+  color-scheme: dark;
+  --background: #17100a;
+  --foreground: #efe3d2;
+  --color-cocoa: #efe3d2;
+  --color-sand: #2b1d12;
+  --color-beige: #4a3724;
+}
+.dark body { background: #17100a; color: #efe3d2; }
+/* superfícies translúcidas e modais */
+.dark main [class*="bg-white/"], .dark [role="dialog"] [class*="bg-white/"], .dark [class~="bg-white"] { background-color: rgb(255 255 255 / 0.07); }
+.dark [class*="faf8f4"] { background-color: #1d140c; }
+.dark .bg-cocoa { color: #2c1d10; }
+.dark .text-rose-700, .dark .text-rose-800 { color: #fda4af; }
+.dark .text-rose-900 { color: #fecdd3; }
+.dark .bg-rose-50, .dark .bg-rose-100 { background-color: #4a1d24; }
+.dark .border-beige { border-color: #5a4430; }
+.dark .shadow-sm, .dark [class*="shadow-[0"] { box-shadow: none; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.stagger :is(li, .rise) { animation: rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.stagger :is(li, .rise):nth-child(1) { animation-delay: 0.05s; }
+.stagger :is(li, .rise):nth-child(2) { animation-delay: 0.12s; }
+.stagger :is(li, .rise):nth-child(3) { animation-delay: 0.19s; }
+.stagger :is(li, .rise):nth-child(4) { animation-delay: 0.26s; }
+.stagger :is(li, .rise):nth-child(5) { animation-delay: 0.33s; }
+.stagger :is(li, .rise):nth-child(6) { animation-delay: 0.40s; }
+.stagger :is(li, .rise):nth-child(7) { animation-delay: 0.47s; }
+.stagger :is(li, .rise):nth-child(8) { animation-delay: 0.54s; }
+.stagger :is(li, .rise):nth-child(n + 9) { animation-delay: 0.6s; }
+@media (prefers-reduced-motion: reduce) { .stagger * { animation: none !important; } }
+.dark .logo-adapt { filter: brightness(0) invert(0.92); }
+
+/* ===== Modo escuro: glow em tons da paleta (cacau, cobre, areia), em movimento, com blur e pulsação ===== */
+.dark body { position: relative; isolation: isolate; }
+.dark body::before, .dark body::after, .dark html::before { pointer-events: none; }
+.dark body::before, .dark body::after { content: ""; position: fixed; inset: -30%; z-index: -1; will-change: transform, opacity; filter: blur(46px); }
+.dark body::before {
+  background:
+    radial-gradient(30% 28% at 20% 24%, rgb(201 167 124 / 0.38), transparent 72%),
+    radial-gradient(28% 26% at 78% 66%, rgb(154 106 64 / 0.5), transparent 72%);
+  animation: glow-a 11s ease-in-out infinite alternate, glow-pulse-a 6s ease-in-out infinite alternate;
+}
+.dark body::after {
+  background:
+    radial-gradient(26% 24% at 74% 20%, rgb(223 207 186 / 0.26), transparent 72%),
+    radial-gradient(32% 30% at 26% 78%, rgb(122 84 50 / 0.55), transparent 72%);
+  animation: glow-b 14s ease-in-out infinite alternate, glow-pulse-b 7.5s ease-in-out infinite alternate;
+}
+@keyframes glow-a { 0% { transform: translate3d(-14%, -10%, 0) rotate(0deg); } 50% { transform: translate3d(10%, 8%, 0) rotate(6deg); } 100% { transform: translate3d(16%, -6%, 0) rotate(-4deg); } }
+@keyframes glow-b { 0% { transform: translate3d(14%, 10%, 0) rotate(0deg); } 50% { transform: translate3d(-10%, -8%, 0) rotate(-6deg); } 100% { transform: translate3d(-16%, 8%, 0) rotate(4deg); } }
+@keyframes glow-pulse-a { from { opacity: 0.55; scale: 0.92; } to { opacity: 1; scale: 1.18; } }
+@keyframes glow-pulse-b { from { opacity: 1; scale: 1.15; } to { opacity: 0.5; scale: 0.9; } }
+/* cartões de vidro com brilho e volume */
+.dark main [class*="backdrop-blur"], .dark [role="dialog"] [class*="backdrop-blur"] {
+  box-shadow: 0 0 36px -12px rgb(201 167 124 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.10), inset 0 -18px 30px -24px rgb(201 167 124 / 0.25);
+  border-color: rgb(223 207 186 / 0.16);
+}
+.dark .stat-hero { background-image: linear-gradient(135deg, rgb(138 95 58 / 0.55), rgb(44 29 16 / 0.9) 60%); animation: glow-pulse 6s ease-in-out infinite alternate; }
+@keyframes glow-pulse { from { box-shadow: 0 0 24px -8px rgb(201 167 124 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.15); } to { box-shadow: 0 0 44px -6px rgb(223 207 186 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.2); } }
+.dark .bg-cocoa:not(.stat-hero) { box-shadow: 0 0 22px -6px rgb(223 207 186 / 0.45); }
+@media (prefers-reduced-motion: reduce) { .dark body::before, .dark body::after, .dark .stat-hero { animation: none; } }

@@ -1,0 +1,271 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { CheckIcon, CloseIcon, UserPlusIcon } from "./Icons";
+import { maskPhone } from "@/lib/mask";
+import { DateField } from "./admin/ui";
+import { type Client, saveClient, updateClient } from "@/lib/auth";
+
+type YN = "sim" | "nao" | "";
+
+const anamnese = [
+  ["unhaEncravada", "Unha encravada"], ["roerUnhas", "Hábito de roer unhas"], ["retiraCuticula", "Retira cutícula"],
+  ["micoseAtual", "Micose ou fungo atual"], ["jaTeveMicose", "Já teve micose ou fungo"], ["sudorese", "Sudorese"],
+  ["descamacoes", "Descamações"], ["estrias", "Estrias nas unhas"], ["manchas", "Manchas"],
+  ["descolamento", "Descolamento"], ["gestante", "Gestante"], ["diabetes", "Diabetes"],
+  ["esportes", "Pratica esportes"], ["medicamento", "Faz uso de medicamento"], ["fumante", "Fumante"],
+] as const;
+
+const autorizacoes = [
+  ["veracidade", "Confirmo a veracidade das informações"],
+  ["cuidados", "Estou ciente dos cuidados orientados"],
+  ["fotos", "Autorizo fotos do antes e depois"],
+] as const;
+
+const field =
+  "block w-full min-w-0 max-w-full appearance-none rounded-2xl border border-cocoa/15 bg-white/80 px-4 py-3 text-base text-cocoa placeholder:text-cocoa/35 outline-none transition focus:border-cocoa focus:ring-4 focus:ring-beige/60";
+
+
+function Label({ children, required }: { children: React.ReactNode; required?: boolean }) {
+  return (
+    <span className="mb-1.5 block text-[13px] font-semibold text-cocoa">
+      {children}
+      {required && <span className="text-rose-700"> *</span>}
+    </span>
+  );
+}
+
+function YesNo({ label, value, onChange }: { label: string; value: YN; onChange: (v: YN) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl bg-sand/70 px-4 py-2.5">
+      <span className="text-sm text-cocoa">{label}</span>
+      <div className="flex shrink-0 rounded-full bg-white p-0.5 text-xs font-semibold" role="radiogroup" aria-label={label}>
+        {(["sim", "nao"] as const).map((o) => (
+          <button
+            key={o}
+            type="button"
+            role="radio"
+            aria-checked={value === o}
+            onClick={() => onChange(value === o ? "" : o)}
+            className={`rounded-full px-3.5 py-1.5 transition ${value === o ? "bg-cocoa text-white" : "text-cocoa/75"}`}
+          >
+            {o === "sim" ? "Sim" : "Não"}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <h3 className="flex items-center gap-2.5 text-base font-bold text-cocoa">
+        <span className="grid h-6 w-6 place-items-center rounded-full bg-cocoa text-xs text-white">{n}</span>
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+const initial = {
+  nome: "", whatsapp: "", email: "", nascimento: "", instagram: "", semInstagram: false,
+  cores: "", profissao: "", origem: "", endereco: "", bairro: "", cidade: "", estado: "",
+  medicamentoQual: "", alergias: "", outras: "",
+};
+
+export default function SignupModal({ open, onClose, adminMode, edit, onSaved }: { open: boolean; onClose: () => void; adminMode?: boolean; edit?: Client | null; onSaved?: (oldWhats: string, c: Client) => void }) {
+  const [f, setF] = useState(initial);
+  const [yn, setYn] = useState<Record<string, YN>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [done, setDone] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveErr, setSaveErr] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    if (edit) {
+      const { anamnese, criadoEm: _c, ...rest } = edit as Record<string, unknown>;
+      void _c;
+      setF({ ...initial, ...(rest as Partial<typeof initial>) });
+      setYn((anamnese as Record<string, YN>) ?? {});
+    }
+  }, [open, edit]);
+
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", esc); };
+  }, [open, onClose]);
+
+  const set = (k: keyof typeof initial) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setF((s) => ({ ...s, [k]: e.target.value }));
+
+  function validate() {
+    const e: Record<string, string> = {};
+    if (f.nome.trim().split(/\s+/).length < 2) e.nome = "Informe seu nome completo.";
+    if (f.whatsapp.replace(/\D/g, "").length < 10) e.whatsapp = "Informe um WhatsApp válido com DDD.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) e.email = "Informe um e-mail válido.";
+    if (!f.nascimento) e.nascimento = "Informe sua data de nascimento.";
+    else if (new Date(f.nascimento) > new Date()) e.nascimento = "Data inválida.";
+    if (!f.semInstagram && f.instagram && !/^@?[\w.]{1,30}$/.test(f.instagram)) e.instagram = "Use o formato @seuusuario.";
+    return e;
+  }
+
+  async function submit(ev?: { preventDefault: () => void }) {
+    ev?.preventDefault();
+    const e = validate();
+    setErrors(e);
+    if (Object.keys(e).length) {
+      bodyRef.current?.querySelector<HTMLElement>("[data-error]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    // A senha do cliente é a data de nascimento; o servidor guarda apenas o hash.
+    const rec = { ...(edit ?? {}), ...f, anamnese: yn, id: (edit?.id as string) ?? crypto.randomUUID(), criadoEm: (edit?.criadoEm as string) ?? new Date().toISOString() } as Client;
+    setSaving(true);
+    const r = edit ? await updateClient(rec) : await saveClient(rec, !!adminMode);
+    setSaving(false);
+    if (r === "duplicate") {
+      setErrors({ whatsapp: "Este WhatsApp já está cadastrado. Se é você, use \"Entrar\" com celular e data de nascimento." });
+      bodyRef.current?.querySelector<HTMLElement>("[data-error]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    if (typeof r === "object") { setSaveErr(r.erro); return; }
+    setSaveErr("");
+    if (edit) onSaved?.(edit.whatsapp, rec);
+    setDone(true);
+  }
+
+  function close() {
+    onClose();
+    setTimeout(() => { setDone(false); setErrors({}); setF(initial); setYn({}); }, 300);
+  }
+
+  const err = (k: string) => errors[k] && <p data-error className="mt-1 text-xs font-medium text-rose-700">{errors[k]}</p>;
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/40 backdrop-blur-sm sm:items-center sm:p-6"
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          onMouseDown={(e) => e.target === e.currentTarget && close()}
+        >
+          <motion.div
+            role="dialog" aria-modal="true" aria-labelledby="signup-title"
+            initial={{ y: 60, opacity: 0, scale: 0.98 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 60, opacity: 0 }}
+            transition={{ type: "spring", damping: 28, stiffness: 280 }}
+            className="relative flex max-h-[94dvh] w-full min-w-0 max-w-xl flex-col overflow-hidden rounded-t-[2rem] bg-[#faf8f4] shadow-2xl sm:rounded-[2rem]"
+          >
+            <button onClick={close} aria-label="Fechar" className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full bg-sand text-cocoa transition hover:bg-beige">
+              <CloseIcon className="h-5 w-5" />
+            </button>
+
+            {done ? (
+              <div className="grid place-items-center px-8 py-16 text-center">
+                <div>
+                  <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-cocoa text-white"><CheckIcon className="h-8 w-8" /></span>
+                  <h2 className="mt-5 text-2xl font-extrabold text-cocoa">{edit ? "Alterações salvas!" : "Cadastro concluído!"}</h2>
+                  <p className="mt-2 text-cocoa/85">{edit ? `Cadastro de ${f.nome.split(" ")[0]} atualizado.` : adminMode ? `${f.nome.split(" ")[0]} foi cadastrada. Ela entra com o celular e, como senha, a data de nascimento.` : `Obrigada, ${f.nome.split(" ")[0]}. Seu login já está ativo. Nos próximos acessos, entre com seu celular e, como senha, sua data de nascimento.`}</p>
+                  <button onClick={close} className="mt-7 h-12 rounded-full bg-cocoa px-8 font-semibold text-white">Continuar</button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={submit} noValidate onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") e.preventDefault(); }} className="flex min-h-0 flex-1 flex-col">
+                <div ref={bodyRef} className="min-h-0 flex-1 space-y-7 overflow-y-auto overflow-x-hidden px-5 pb-6 pt-6 sm:px-8">
+                  <header className="pr-12">
+                    <p className="inline-flex items-center gap-1.5 rounded-full bg-beige/70 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-cocoa">
+                      <UserPlusIcon className="h-3.5 w-3.5" /> {edit ? "Editar cadastro" : adminMode ? "Cadastro pela Laura" : "Primeiro acesso"}
+                    </p>
+                    <h2 id="signup-title" className="mt-3 text-2xl font-extrabold leading-tight text-cocoa">{edit ? "Editar cliente" : adminMode ? "Cadastrar cliente" : "Vamos completar seu cadastro?"}</h2>
+                    <p className="mt-1.5 text-sm text-cocoa/85">Preencha os dados básicos e, se quiser, a ficha opcional. Isso agiliza seus próximos agendamentos.</p>
+                  </header>
+
+                  <Section n={1} title="Dados pessoais">
+                    <p className="-mt-1 text-xs text-cocoa/75">Campos com * são obrigatórios.</p>
+                    <label className="block min-w-0"><Label required>Nome completo</Label>
+                      <input className={field} value={f.nome} onChange={set("nome")} autoComplete="name" />{err("nome")}</label>
+                    <label className="block min-w-0"><Label required>WhatsApp</Label>
+                      <input className={field} inputMode="tel" placeholder="(85) 99999-9999" value={f.whatsapp}
+                        onChange={(e) => setF((s) => ({ ...s, whatsapp: maskPhone(e.target.value) }))} autoComplete="tel" />{err("whatsapp")}</label>
+                    <label className="block min-w-0"><Label required>E-mail</Label>
+                      <input className={field} type="email" placeholder="voce@exemplo.com" value={f.email} onChange={set("email")} autoComplete="email" />{err("email")}</label>
+                    <label className="block min-w-0"><Label required>Data de nascimento</Label>
+                      <DateField value={f.nascimento} max={new Date().toISOString().slice(0, 10)} onChange={(v) => setF((x) => ({ ...x, nascimento: v }))} />
+                      <span className="mt-1 block text-xs text-cocoa/70">Formato dd/mm/aaaa · ou toque no calendário</span>{err("nascimento")}</label>
+                    <div>
+                      <label className="block min-w-0"><Label>@ do Instagram</Label>
+                        <input className={`${field} disabled:opacity-40`} placeholder="@seuusuario" disabled={f.semInstagram} value={f.instagram} onChange={set("instagram")} />{err("instagram")}</label>
+                      <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm text-cocoa/80">
+                        <input type="checkbox" className="h-4 w-4 accent-[#4a321e]" checked={f.semInstagram}
+                          onChange={(e) => setF((s) => ({ ...s, semInstagram: e.target.checked, instagram: e.target.checked ? "" : s.instagram }))} />
+                        Não possuo Instagram
+                      </label>
+                    </div>
+                    <label className="block min-w-0"><Label>Cores preferidas</Label><input className={field} placeholder="Ex.: nude, vermelho, rosa..." value={f.cores} onChange={set("cores")} /></label>
+                    <label className="block min-w-0"><Label>Profissão</Label><input className={field} value={f.profissao} onChange={set("profissao")} /></label>
+                    <label className="block min-w-0"><Label>Como conheceu o Studio?</Label><input className={field} value={f.origem} onChange={set("origem")} /></label>
+                    <label className="block min-w-0"><Label>Endereço</Label><input className={field} value={f.endereco} onChange={set("endereco")} autoComplete="street-address" /></label>
+                    <div className="grid min-w-0 grid-cols-2 gap-3">
+                      <label className="block min-w-0"><Label>Bairro</Label><input className={field} value={f.bairro} onChange={set("bairro")} /></label>
+                      <label className="block min-w-0"><Label>Cidade</Label><input className={field} value={f.cidade} onChange={set("cidade")} /></label>
+                    </div>
+                    <label className="block w-28"><Label>Estado</Label><input className={field} placeholder="CE" maxLength={2} value={f.estado}
+                      onChange={(e) => setF((s) => ({ ...s, estado: e.target.value.toUpperCase() }))} /></label>
+                  </Section>
+
+                  <Section n={2} title="Aviso sobre a anamnese">
+                    <div className="rounded-2xl border border-beige bg-beige/30 p-4">
+                      <p className="text-sm font-bold text-cocoa">A anamnese é opcional, mas muito importante.</p>
+                      <p className="mt-1 text-sm leading-relaxed text-cocoa/75">Recomendamos preencher o que você souber. Essas informações ajudam a Laura a conhecer melhor suas unhas e preparar um atendimento mais adequado e personalizado.</p>
+                    </div>
+                  </Section>
+
+                  <Section n={3} title="Anamnese">
+                    <p className="-mt-1 text-xs text-cocoa/75">Responda apenas o que desejar.</p>
+                    <div className="space-y-2">
+                      {anamnese.map(([k, l]) => (
+                        <div key={k}>
+                          <YesNo label={l} value={yn[k] ?? ""} onChange={(v) => setYn((s) => ({ ...s, [k]: v }))} />
+                          {k === "medicamento" && yn[k] === "sim" && (
+                            <label className="mt-2 block"><Label>Qual medicamento utiliza?</Label>
+                              <input className={field} value={f.medicamentoQual} onChange={set("medicamentoQual")} /></label>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <label className="block min-w-0"><Label>Alergias a esmaltes, cosméticos ou outras substâncias</Label>
+                      <textarea className={field} rows={2} value={f.alergias} onChange={set("alergias")} /></label>
+                    <label className="block min-w-0"><Label>Outras informações importantes</Label>
+                      <textarea className={field} rows={2} value={f.outras} onChange={set("outras")} /></label>
+                  </Section>
+
+                  <Section n={4} title="Autorizações">
+                    <p className="-mt-1 text-xs text-cocoa/75">Todas opcionais.</p>
+                    <div className="space-y-2">
+                      {autorizacoes.map(([k, l]) => (
+                        <YesNo key={k} label={l} value={yn[k] ?? ""} onChange={(v) => setYn((s) => ({ ...s, [k]: v }))} />
+                      ))}
+                    </div>
+                  </Section>
+                </div>
+
+                {saveErr && <p role="alert" className="bg-[#faf8f4] px-5 pb-2 text-sm font-semibold text-rose-700 sm:px-8">{saveErr}</p>}
+                <footer className="flex gap-3 border-t border-cocoa/10 bg-[#faf8f4] px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-8">
+                  <button type="button" onClick={close} className="h-12 flex-1 rounded-full border border-cocoa/25 text-sm font-semibold text-cocoa transition hover:bg-sand">Agora não</button>
+                  <button type="button" disabled={saving} onClick={() => submit()} className="h-12 flex-[1.5] rounded-full bg-cocoa text-sm font-semibold text-white shadow-lg shadow-cocoa/25 transition active:scale-[0.98] disabled:opacity-60">{saving ? "Salvando..." : edit ? "Salvar alterações" : "Concluir cadastro"}</button>
+                </footer>
+              </form>
+            )}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
