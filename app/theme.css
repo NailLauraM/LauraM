@@ -61,3 +61,7 @@
 @keyframes glow-pulse { from { box-shadow: 0 0 24px -8px rgb(201 167 124 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.15); } to { box-shadow: 0 0 44px -6px rgb(223 207 186 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.2); } }
 .dark .bg-cocoa:not(.stat-hero) { box-shadow: 0 0 22px -6px rgb(223 207 186 / 0.45); }
 @media (prefers-reduced-motion: reduce) { .dark body::before, .dark body::after, .dark .stat-hero { animation: none; } }
+
+/* Dias e horários indisponíveis: opacidade baixa + risco, legível nos dois temas */
+.indisp { cursor: not-allowed; pointer-events: none; opacity: 0.45; text-decoration: line-through; text-decoration-thickness: 2px; background-color: rgb(120 100 80 / 0.14); color: #5a4430; box-shadow: inset 0 0 0 1px rgb(120 100 80 / 0.25); }
+.dark .indisp { background-color: rgb(255 255 255 / 0.05); color: #efe3d2; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); opacity: 0.4; }
