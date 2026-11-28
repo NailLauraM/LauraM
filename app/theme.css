@@ -71,3 +71,18 @@
 .badge-nao { background: #fee2e2; color: #991b1b; }
 .dark .badge-sim { background: rgb(34 197 94 / 0.18); color: #86efac; }
 .dark .badge-nao { background: rgb(239 68 68 / 0.18); color: #fca5a5; }
+
+/* ===== Ícone de sucesso (pagamento confirmado): verde, se desenha e pulsa ===== */
+.success-check { --sc-green: #1f8a5b; --sc-tick: #ffffff; --sc-glow: rgb(31 138 91 / 0.35); position: relative; border-radius: 9999px; transform-origin: center; animation: sc-pulse 2.4s ease-in-out 1.6s infinite; }
+.dark .success-check { --sc-green: #3dc489; --sc-tick: #0e2a1d; --sc-glow: rgb(61 196 137 / 0.4); }
+.success-check .sc-fill { fill: var(--sc-green); opacity: 0; animation: sc-fill 0.5s ease-out 0.55s forwards; }
+.success-check .sc-ring { stroke: var(--sc-green); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transform: rotate(-90deg); transform-origin: center; animation: sc-draw 0.6s cubic-bezier(0.65, 0, 0.35, 1) 0.1s forwards; }
+.success-check .sc-tick { stroke: var(--sc-tick); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: sc-draw 0.45s cubic-bezier(0.65, 0, 0.35, 1) 0.95s forwards; }
+@keyframes sc-draw { to { stroke-dashoffset: 0; } }
+@keyframes sc-fill { to { opacity: 1; } }
+@keyframes sc-pulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; } 50% { transform: scale(1.09); box-shadow: 0 0 22px 2px var(--sc-glow); } }
+@media (prefers-reduced-motion: reduce) {
+  .success-check { animation: none; }
+  .success-check .sc-fill { animation: none; opacity: 1; }
+  .success-check .sc-ring, .success-check .sc-tick { animation: none; stroke-dashoffset: 0; }
+}

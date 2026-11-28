@@ -16,6 +16,7 @@ import { InstagramIcon, WhatsAppIcon } from "./Icons";
 import LoginModal from "./LoginModal";
 import NailShape from "./NailShape";
 import SignupModal from "./SignupModal";
+import SuccessCheck from "./SuccessCheck";
 import ThemeToggle from "./ThemeToggle";
 
 type PixInfo = { copiaECola?: string; qrBase64?: string; simulado?: boolean; indisponivel?: boolean; sinal: number; expira?: string; textoQr?: string; pixContingencia?: string };
@@ -260,7 +261,7 @@ export default function Agendar() {
   if (phase === "done" && appt) {
     return shell(
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }} className={`${card} p-6 text-center`}>
-        <motion.span initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: "spring", damping: 12 }} className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-cocoa text-white"><Icon name="check" className="h-8 w-8" /></motion.span>
+        <SuccessCheck />
         <h1 className="mt-4 text-2xl font-extrabold text-cocoa">Obrigado, seu pagamento foi confirmado!</h1>
         <p className="mt-2 text-sm text-cocoa/80">Seu horário está reservado: <b>{appt.servicoNome}</b>, {fmtDate(appt.data)} às {appt.hora}.</p>
         <div className="mt-5 space-y-3">
