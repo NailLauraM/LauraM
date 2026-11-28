@@ -33,18 +33,33 @@ export function validarCliente(raw: Record<string, unknown>): { ok: true; data: 
 export const senhaDoCliente = (nascimento: string) => hashSecret(normalizeBirth(nascimento));
 
 export const normalizarEmail = (e: unknown) => String(e ?? "").trim().toLowerCase();
+/** Telefone canônico: só dígitos, sem o 55 do Brasil (+55 85 99999-9999 = 85999999999). */
+export const normalizarTelefone = (t: unknown) => { const d = onlyDigits(String(t ?? "")); return (d.length === 12 || d.length === 13) && d.startsWith("55") ? d.slice(2) : d; };
+/** Instagram canônico: minúsculas, sem @, sem espaços. */
+export const normalizarInstagram = (i: unknown) => String(i ?? "").trim().replace(/^@/, "").toLowerCase();
 
-/** Já existe outro cadastro com este e-mail (sem diferenciar maiúsculas/espaços)? `exceto` = id do próprio cadastro em edição. */
-export async function emailEmUso(email: unknown, exceto?: string): Promise<boolean> {
-  const e = normalizarEmail(email);
-  if (!e) return false;
-  const padrao = e.replace(/[\\%_]/g, (c) => "\\" + c);
-  const { data } = await db().from("records").select("id").eq("collection", "clientes").ilike("data->>email", padrao).limit(5);
-  return ((data as { id: string }[] | null) ?? []).some((r) => r.id !== exceto);
+export type CampoUnico = "email" | "whatsapp" | "instagram";
+export const MSG_DUPLICADO: Record<CampoUnico, string> = {
+  email: "Este e-mail já está cadastrado. Entre na sua conta ou recupere a senha.",
+  whatsapp: "Este WhatsApp já está cadastrado. Entre com seu celular e data de nascimento.",
+  instagram: "Este Instagram já está cadastrado em outra conta.",
+};
+export const MSG_EMAIL_DUPLICADO = MSG_DUPLICADO.email;
+
+/** Qual dado já pertence a OUTRO cadastro (`exceto` = id do próprio cadastro em edição)? null = tudo livre. */
+export async function campoEmUso(d: { email?: unknown; whatsapp?: unknown; instagram?: unknown }, exceto?: string): Promise<CampoUnico | null> {
+  const e = normalizarEmail(d.email), t = normalizarTelefone(d.whatsapp), ig = normalizarInstagram(d.instagram);
+  if (!e && !t && !ig) return null;
+  const { data } = await db().from("records").select("id, data").eq("collection", "clientes");
+  for (const r of (data as { id: string; data: Record<string, unknown> }[] | null) ?? []) {
+    if (r.id === exceto) continue;
+    if (e && normalizarEmail(r.data.email) === e) return "email";
+    if (t && normalizarTelefone(r.data.whatsapp) === t) return "whatsapp";
+    if (ig && normalizarInstagram(r.data.instagram) === ig) return "instagram";
+  }
+  return null;
 }
 
-/** Qual restrição única do banco foi violada (23505): e-mail ou WhatsApp. */
-export const campoDuplicado = (error: { code?: string; message?: string } | null): "email" | "whatsapp" | null =>
-  error?.code === "23505" ? (/email/i.test(error.message ?? "") ? "email" : "whatsapp") : null;
-
-export const MSG_EMAIL_DUPLICADO = "Este e-mail já está cadastrado. Entre na sua conta ou recupere a senha.";
+/** Qual restrição única do banco foi violada (23505). */
+export const campoDuplicado = (error: { code?: string; message?: string } | null): CampoUnico | null =>
+  error?.code === "23505" ? (/email/i.test(error.message ?? "") ? "email" : /insta/i.test(error.message ?? "") ? "instagram" : "whatsapp") : null;

@@ -1,6 +1,6 @@
 import { clientIp, err, json, makeCookie, onlyDigits, sameOrigin, tooManyAttempts, recordFailure } from "@/lib/server/auth";
 import { configured, db } from "@/lib/server/db";
-import { campoDuplicado, emailEmUso, MSG_EMAIL_DUPLICADO, senhaDoCliente, validarCliente } from "@/lib/server/clientes";
+import { campoDuplicado, campoEmUso, MSG_DUPLICADO, senhaDoCliente, validarCliente } from "@/lib/server/clientes";
 
 export async function POST(req: Request) {
   if (!configured()) return err("Serviço indisponível.", 503);
@@ -11,13 +11,14 @@ export async function POST(req: Request) {
   if (await tooManyAttempts([ip])) return err("Muitas tentativas. Tente novamente em alguns minutos.", 429);
   const v = validarCliente(body);
   if (!v.ok) return err(v.erro);
-  if (await emailEmUso(v.data.email)) return err(MSG_EMAIL_DUPLICADO, 409);
+  const dup0 = await campoEmUso(v.data);
+  if (dup0) return err(MSG_DUPLICADO[dup0], 409);
   const phone = onlyDigits(String(v.data.whatsapp));
   const id = crypto.randomUUID();
   const data = { ...v.data, id, criadoEm: new Date().toISOString(), criadoPor: "cliente" };
   const { error } = await db().from("records").insert({ collection: "clientes", id, data, secret: await senhaDoCliente(String(v.data.nascimento)) });
   await recordFailure([ip]); // conta cada cadastro por IP (limite simples contra abuso)
-  if (error) return campoDuplicado(error) === "email" ? err(MSG_EMAIL_DUPLICADO, 409) : campoDuplicado(error) ? err("Este WhatsApp já está cadastrado. Entre com seu celular e data de nascimento.", 409) : err("Não foi possível salvar o cadastro.", 500);
+  if (error) return campoDuplicado(error) ? err(MSG_DUPLICADO[campoDuplicado(error)!], 409) : err("Não foi possível salvar o cadastro.", 500);
   const name = String(v.data.nome).split(" ")[0];
   return json({ ok: true, session: { role: "client", name, phone, cadastro: true } }, { cookie: makeCookie({ role: "client", name, phone }) });
 }

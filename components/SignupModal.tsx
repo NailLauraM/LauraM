@@ -6,7 +6,7 @@ import { CheckIcon, CloseIcon, UserPlusIcon } from "./Icons";
 import { maskPhone } from "@/lib/mask";
 import { DateField } from "./admin/ui";
 import { useScrollLock } from "@/lib/useScrollLock";
-import { type Client, getSession, onlyDigits, emailDisponivel, saveClient, updateClient } from "@/lib/auth";
+import { type Client, getSession, onlyDigits, checarDuplicado, saveClient, updateClient } from "@/lib/auth";
 import { refreshData } from "@/lib/data";
 import CoresPreferidas from "./CoresPreferidas";
 import { lerCores } from "@/lib/cartela";
@@ -81,7 +81,7 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved, o
   const [saveErr, setSaveErr] = useState("");
   const [paleta, setPaleta] = useState<string[]>([]);
   const [perfil, setPerfil] = useState<"cliente" | "admin">("cliente");
-  const [emailTaken, setEmailTaken] = useState(false);
+  const [taken, setTaken] = useState(false);
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -132,13 +132,17 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved, o
   const stepErrors = (i: number) => Object.fromEntries(Object.entries(validate()).filter(([k]) => STEP_FIELDS[i].includes(k)));
   const focusError = () => setTimeout(() => bodyRef.current?.querySelector<HTMLElement>("[data-error]")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
 
-  const MSG_EMAIL = "Este e-mail já está cadastrado.";
-  async function checkEmail(): Promise<boolean> {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) return true;
-    const ok = await emailDisponivel(f.email, edit?.id as string | undefined);
-    setEmailTaken(!ok);
-    if (!ok) setErrors((e) => ({ ...e, email: MSG_EMAIL }));
-    return ok;
+  // Aviso antecipado de dado já cadastrado. Etapa 0: e-mail e WhatsApp; etapa 1: Instagram.
+  async function checkDup(fields: ("email" | "whatsapp" | "instagram")[]): Promise<boolean> {
+    const d: { email?: string; whatsapp?: string; instagram?: string } = {};
+    if (fields.includes("email") && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) d.email = f.email;
+    if (fields.includes("whatsapp") && f.whatsapp.replace(/\D/g, "").length >= 10) d.whatsapp = f.whatsapp;
+    if (fields.includes("instagram") && !f.semInstagram && f.instagram.trim()) d.instagram = f.instagram;
+    if (!Object.keys(d).length) return true;
+    const r = await checarDuplicado(d, edit?.id as string | undefined);
+    setTaken(!!r && r.campo !== "instagram");
+    if (r) setErrors((e) => ({ ...e, [r.campo]: r.erro }));
+    return !r;
   }
 
   async function goTo(n: number) {
@@ -148,7 +152,10 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved, o
         const e = stepErrors(i);
         if (Object.keys(e).length) { setDir(1); setStep(i); setErrors(e); focusError(); return; }
       }
-      if (step === 0 && !(await checkEmail())) { setDir(-1); focusError(); return; }
+      for (let i = step; i < n; i++) {
+        if (i === 0 && !(await checkDup(["email", "whatsapp"]))) { setDir(-1); setStep(0); focusError(); return; }
+        if (i === 1 && !(await checkDup(["instagram"]))) { setDir(-1); setStep(1); focusError(); return; }
+      }
     }
     setErrors({});
     setDir(n > step ? 1 : -1);
@@ -174,14 +181,9 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved, o
     setSaving(true);
     const r = edit ? await updateClient(rec) : await saveClient(rec, !!adminMode);
     setSaving(false);
-    if (r === "duplicate-email") {
-      setEmailTaken(true); setErrors({ email: MSG_EMAIL });
-      setDir(-1); setStep(0); focusError();
-      return;
-    }
-    if (r === "duplicate") {
-      setErrors({ whatsapp: "Este WhatsApp já está cadastrado. Se é você, use \"Entrar\" com celular e data de nascimento." });
-      setDir(-1); setStep(0); focusError();
+    if (typeof r === "object" && r.campo) {
+      setTaken(r.campo !== "instagram"); setErrors({ [r.campo]: r.erro });
+      setDir(-1); setStep(r.campo === "instagram" ? 1 : 0); focusError();
       return;
     }
     if (typeof r === "object") { setSaveErr(r.erro); return; }
@@ -288,10 +290,10 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved, o
                           <input className={field} value={f.nome} onChange={set("nome")} autoComplete="name" />{err("nome")}</label>
                         <label className="block min-w-0"><Label required>WhatsApp</Label>
                           <input className={field} inputMode="tel" placeholder="(85) 99999-9999" value={f.whatsapp}
-                            onChange={(e) => setF((s) => ({ ...s, whatsapp: maskPhone(e.target.value) }))} autoComplete="tel" />{err("whatsapp")}</label>
+                            onChange={(e) => { setTaken(false); setF((s) => ({ ...s, whatsapp: maskPhone(e.target.value) })); }} onBlur={() => void checkDup(["whatsapp"])} autoComplete="tel" />{err("whatsapp")}</label>
                         <label className="block min-w-0"><Label required>E-mail</Label>
-                          <input className={field} type="email" placeholder="voce@exemplo.com" value={f.email} onChange={(e) => { setEmailTaken(false); set("email")(e); }} onBlur={() => void checkEmail()} autoComplete="email" autoCapitalize="none" spellCheck={false} />{err("email")}
-                          {emailTaken && !adminMode && onLogin && <p className="mt-1 text-xs text-cocoa/85">Se é você, <button type="button" onClick={onLogin} className="font-bold underline underline-offset-2">entre na sua conta ou recupere a senha</button>.</p>}</label>
+                          <input className={field} type="email" placeholder="voce@exemplo.com" value={f.email} onChange={(e) => { setTaken(false); set("email")(e); }} onBlur={() => void checkDup(["email"])} autoComplete="email" autoCapitalize="none" spellCheck={false} />{err("email")}
+                          {taken && !adminMode && onLogin && <p className="mt-1 text-xs text-cocoa/85">Se é você, <button type="button" onClick={onLogin} className="font-bold underline underline-offset-2">entre na sua conta ou recupere a senha</button>.</p>}</label>
                       </>)}
 
                       {step === 1 && (<>
@@ -300,7 +302,7 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved, o
                           <span className="mt-1 block text-xs text-cocoa/70">Formato dd/mm/aaaa · ou toque no calendário. Ela será sua senha de acesso.</span>{err("nascimento")}</label>
                         <div>
                           <label className="block min-w-0"><Label>@ do Instagram</Label>
-                            <input className={`${field} disabled:opacity-40`} placeholder="@seuusuario" disabled={f.semInstagram} value={f.instagram} onChange={set("instagram")} />{err("instagram")}</label>
+                            <input className={`${field} disabled:opacity-40`} placeholder="@seuusuario" disabled={f.semInstagram} value={f.instagram} onChange={set("instagram")} onBlur={() => void checkDup(["instagram"])} />{err("instagram")}</label>
                           <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm text-cocoa/80">
                             <input type="checkbox" className="h-4 w-4 accent-[#4a321e]" checked={f.semInstagram}
                               onChange={(e) => setF((s) => ({ ...s, semInstagram: e.target.checked, instagram: e.target.checked ? "" : s.instagram }))} />
