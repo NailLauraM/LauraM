@@ -20,12 +20,13 @@ import Fidelidade from "./admin/Fidelidade";
 import Ranking from "./admin/Ranking";
 import Compras from "./admin/Compras";
 import Configuracoes from "./admin/Configuracoes";
+import Mensagens from "./admin/Mensagens";
 import EmBreve from "./admin/EmBreve";
 
 const MENU: { id: string; icon: string }[] = [
   { id: "Início", icon: "home" }, { id: "Agenda", icon: "calendar" }, { id: "Clientes", icon: "users" }, { id: "Aniversariantes", icon: "cake" },
   { id: "Serviços", icon: "sparkles" }, { id: "Faturamento", icon: "dollar" }, { id: "Pagamentos", icon: "card" }, { id: "Precificação", icon: "diamond" },
-  { id: "Fidelidade", icon: "star" }, { id: "Estoque", icon: "box" }, { id: "Ranking", icon: "crown" }, { id: "Compras", icon: "bag" }, { id: "Configurações", icon: "gear" },
+  { id: "Fidelidade", icon: "star" }, { id: "Estoque", icon: "box" }, { id: "Ranking", icon: "crown" }, { id: "Compras", icon: "bag" }, { id: "Mensagens", icon: "chat" }, { id: "Configurações", icon: "gear" },
 ];
 
 export default function AdminPanel({ initialTab = "Início" }: { initialTab?: string }) {
@@ -101,6 +102,7 @@ export default function AdminPanel({ initialTab = "Início" }: { initialTab?: st
       {tab === "Estoque" && <EmBreve nome="Estoque" icon="box" />}
       {tab === "Ranking" && <Ranking />}
       {tab === "Compras" && <Compras />}
+      {tab === "Mensagens" && <Mensagens />}
       {tab === "Configurações" && <Configuracoes />}
     </>
   );

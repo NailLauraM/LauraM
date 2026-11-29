@@ -1,0 +1,119 @@
+// Regras das mensagens automáticas por WhatsApp (funções puras, sem banco).
+// Fuso do studio: America/Fortaleza (UTC-3, sem horário de verão).
+import type { Agendamento } from "./domain";
+
+export type Gatilho = "pagamento" | "antes";
+/** Mensagem automática configurável pela administradora (guardada em doc/mensagens). */
+export type Mensagem = {
+  id: string; nome: string; ativo: boolean; gatilho: Gatilho;
+  /** minutos antes do atendimento (só gatilho "antes") */
+  minutosAntes: number;
+  texto: string;
+  /** nome do modelo (template) aprovado na Meta para esta mensagem */
+  modeloMeta: string;
+};
+
+export const MENSAGENS_PADRAO: Mensagem[] = [
+  { id: "pagamento", nome: "Pagamento confirmado", ativo: true, gatilho: "pagamento", minutosAntes: 0, modeloMeta: "pagamento_confirmado",
+    texto: "Oi, {nome}! 💖 Recebemos o pagamento do seu sinal ({sinal}) e seu horário está reservado: {servico}, {dia}, {data} às {hora}. Qualquer dúvida é só chamar. Até lá!" },
+  { id: "antes-1440", nome: "Lembrete 1 dia antes", ativo: true, gatilho: "antes", minutosAntes: 1440, modeloMeta: "lembrete_1_dia",
+    texto: "Oi, {nome}! 💅 Lembrete do seu horário amanhã, {data} às {hora}, para {servico}. Te espero! Se precisar remarcar, é só me avisar." },
+  { id: "antes-180", nome: "Lembrete 3 horas antes", ativo: true, gatilho: "antes", minutosAntes: 180, modeloMeta: "lembrete_3_horas",
+    texto: "Oi, {nome}! Daqui a pouco é o seu horário: hoje às {hora}, para {servico}. Te espero! 💖" },
+];
+
+export const VARIAVEIS = [
+  { k: "nome", d: "primeiro nome da cliente" }, { k: "servico", d: "serviço" }, { k: "dia", d: "dia da semana" },
+  { k: "data", d: "data (dd/mm/aaaa)" }, { k: "hora", d: "hora" }, { k: "valor", d: "valor total" }, { k: "sinal", d: "sinal pago" },
+] as const;
+export type Variaveis = Record<(typeof VARIAVEIS)[number]["k"], string>;
+
+const HORA = 3600_000, MIN = 60_000;
+/** Início do atendimento como instante absoluto. */
+export const inicioDe = (a: Pick<Agendamento, "data" | "hora">) => Date.parse(`${a.data}T${a.hora}:00-03:00`);
+/** Até quando um lembrete atrasado ainda vale (se o agendador ficar fora do ar): 1/4 da antecedência, entre 15 min e 6 h. */
+export const atrasoMax = (minutosAntes: number) => Math.min(6 * HORA, Math.max(15 * MIN, (minutosAntes * MIN) / 4));
+
+/** Só agendamentos vivos e confirmados (sinal ou total pago) recebem mensagens. */
+export const confirmado = (a: Agendamento) => a.status === "agendado" && (a.pago === "sinal" || a.pago === "total");
+
+/** Celular brasileiro em formato internacional (+5585999999999). Devolve null se não parecer válido. */
+export function normalizarTelefone(v: string): string | null {
+  let d = String(v ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  if (d.length === 10 || d.length === 11) d = "55" + d;
+  if (!/^55\d{10,11}$/.test(d)) return null;
+  return "+" + d;
+}
+
+const brl = (n: unknown) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+export function variaveisDe(a: Pick<Agendamento, "clienteNome" | "servicoNome" | "data" | "hora"> & Partial<Pick<Agendamento, "valor">> & { sinal?: unknown }): Variaveis {
+  return {
+    nome: String(a.clienteNome ?? "").trim().split(/\s+/)[0] ?? "", servico: a.servicoNome, dia: DIAS[new Date(a.data + "T12:00:00Z").getUTCDay()] ?? "",
+    data: a.data.split("-").reverse().join("/"), hora: a.hora, valor: brl(a.valor), sinal: brl(a.sinal),
+  };
+}
+
+/** Troca {nome}, {servico}... no texto (variável desconhecida fica como está). */
+export const montarTexto = (modelo: string, v: Variaveis) => modelo.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? v[k as keyof Variaveis] : m)).trim();
+
+/**
+ * Texto para cadastrar como modelo na Meta: cada {variavel} vira {{1}}, {{2}}... na ordem em que aparece,
+ * e `ordem` diz qual variável vai em cada posição na hora do envio.
+ */
+export function paraMeta(texto: string): { corpo: string; ordem: (keyof Variaveis)[]; avisos: string[] } {
+  const ordem: (keyof Variaveis)[] = []; const avisos: string[] = [];
+  const corpo = texto.trim().replace(/\{(\w+)\}/g, (m, k: string) => {
+    if (!VARIAVEIS.some((v) => v.k === k)) { avisos.push(`Variável desconhecida: {${k}}`); return m; }
+    ordem.push(k as keyof Variaveis); return `{{${ordem.length}}}`;
+  });
+  if (/^\{\{\d+\}\}/.test(corpo) || /\{\{\d+\}\}[\s.!?]*$/.test(corpo)) avisos.push("A Meta não aceita variável no começo ou no fim do texto.");
+  if (/\n\s*\n\s*\n|[\t]|\s{5,}/.test(corpo)) avisos.push("A Meta não aceita tabulação, 3 quebras de linha seguidas nem 5 espaços seguidos.");
+  if (corpo.length > 1024) avisos.push("Texto acima de 1024 caracteres.");
+  return { corpo, ordem, avisos };
+}
+
+export type Devido = { agendamento: Agendamento; mensagem: Mensagem; telefone: string | null; texto: string; vars: Variaveis; ordem: (keyof Variaveis)[] };
+const montarDevido = (a: Agendamento, m: Mensagem): Devido => {
+  const vars = variaveisDe(a);
+  return { agendamento: a, mensagem: m, telefone: normalizarTelefone(a.clienteWhats), texto: montarTexto(m.texto, vars), vars, ordem: paraMeta(m.texto).ordem };
+};
+
+/**
+ * Mensagens "antes do atendimento" que devem sair agora. Regras:
+ * - mensagem ligada e agendamento confirmado (não cancelado/concluído, sinal pago);
+ * - já passou a hora de enviar (início − antecedência) e ainda não é tarde demais; o atendimento não começou;
+ * - agendamento criado DEPOIS da hora do lembrete não recebe aquele lembrete
+ *   (ex.: marcado com menos de 24h de antecedência não recebe o de 24h; com menos de 3h, nenhum);
+ * - já registrados (`jaTem`, "idAgendamento:idMensagem") são ignorados.
+ */
+export function mensagensAntesDevidas(agenda: Agendamento[], msgs: Mensagem[], agora: number, jaTem: Set<string>): Devido[] {
+  const out: Devido[] = [];
+  for (const a of agenda) {
+    if (!confirmado(a)) continue;
+    const ini = inicioDe(a);
+    if (!Number.isFinite(ini) || agora >= ini) continue;
+    const criado = Date.parse(a.criadoEm);
+    for (const m of msgs) {
+      if (m.gatilho !== "antes" || !m.ativo || !(m.minutosAntes > 0) || jaTem.has(`${a.id}:${m.id}`)) continue;
+      const alvo = ini - m.minutosAntes * MIN;
+      if (agora < alvo || agora > alvo + atrasoMax(m.minutosAntes)) continue;
+      if (Number.isFinite(criado) && criado > alvo) continue;
+      out.push(montarDevido(a, m));
+    }
+  }
+  return out;
+}
+
+/** Mensagens "pagamento confirmado" para um agendamento recém-pago (o atendimento ainda não pode ter começado). */
+export function mensagensPagamento(a: Agendamento, msgs: Mensagem[], agora: number): Devido[] {
+  if (!confirmado(a) || !(inicioDe(a) > agora)) return [];
+  return msgs.filter((m) => m.gatilho === "pagamento" && m.ativo).map((m) => montarDevido(a, m));
+}
+
+/** Lê a lista salva (doc/mensagens) ou usa o padrão; ignora itens malformados. */
+export function lerMensagens(raw: unknown): Mensagem[] {
+  if (!Array.isArray(raw)) return MENSAGENS_PADRAO;
+  return raw.filter((m): m is Mensagem => !!m && typeof m.id === "string" && typeof m.texto === "string" && (m.gatilho === "pagamento" || m.gatilho === "antes"))
+    .map((m) => ({ ...m, ativo: m.ativo !== false, minutosAntes: Number(m.minutosAntes) || 0, nome: String(m.nome ?? ""), modeloMeta: String(m.modeloMeta ?? "") }));
+}

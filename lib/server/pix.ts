@@ -3,6 +3,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { defaultSettings, type Settings } from "@/lib/domain";
 import type { Rec } from "./records";
+import { avisarPagamentoConfirmado } from "./lembretes";
+import type { Agendamento } from "@/lib/domain";
 
 export const mpToken = () => process.env.MP_ACCESS_TOKEN;
 export const simulacaoLigada = () => !mpToken() && process.env.PIX_SIMULATION === "true";
@@ -39,6 +41,7 @@ export async function confirmarPagamento(a: Rec): Promise<Rec> {
   delete (novo as Record<string, unknown>).expira;
   if (a.status === "cancelado") novo.status = "agendado"; // pagou logo após expirar: mantém a reserva
   await salvarAgendamento(novo);
+  avisarPagamentoConfirmado(novo as unknown as Agendamento); // WhatsApp: "pagamento confirmado" (1 vez; não bloqueia)
   return novo;
 }
 
