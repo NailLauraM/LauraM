@@ -2,11 +2,11 @@
 // Fuso do studio: America/Fortaleza (UTC-3, sem horário de verão).
 import type { Agendamento } from "./domain";
 
-export type Gatilho = "pagamento" | "antes";
+export type Gatilho = "pagamento" | "antes" | "depois";
 /** Mensagem automática configurável pela administradora (guardada em doc/mensagens). */
 export type Mensagem = {
   id: string; nome: string; ativo: boolean; gatilho: Gatilho;
-  /** minutos antes do atendimento (só gatilho "antes") */
+  /** minutos antes do início ("antes") ou depois do fim do atendimento ("depois"); ignorado em "pagamento" */
   minutosAntes: number;
   texto: string;
   /** nome do modelo (template) aprovado na Meta para esta mensagem */
@@ -22,9 +22,16 @@ export const MENSAGENS_PADRAO: Mensagem[] = [
     texto: "Oi, {nome}! Daqui a pouco é o seu horário: hoje às {hora}, para {servico}. Te espero! 💖" },
 ];
 
+/** Exemplo pronto para pedir avaliação depois do atendimento (adicionado pelo botão no painel). */
+export const MENSAGEM_AVALIACAO: Omit<Mensagem, "id"> = {
+  nome: "Pedir avaliação", ativo: false, gatilho: "depois", minutosAntes: 120, modeloMeta: "pedido_avaliacao",
+  texto: "Oi, {nome}! 💖 Obrigada por vir ao studio hoje! Sua opinião é muito importante para mim. Pode avaliar seu atendimento em poucos segundos? {avaliacao} Muito obrigada!",
+};
+
 export const VARIAVEIS = [
   { k: "nome", d: "primeiro nome da cliente" }, { k: "servico", d: "serviço" }, { k: "dia", d: "dia da semana" },
   { k: "data", d: "data (dd/mm/aaaa)" }, { k: "hora", d: "hora" }, { k: "valor", d: "valor total" }, { k: "sinal", d: "sinal pago" },
+  { k: "avaliacao", d: "link de avaliação (Configurações)" },
 ] as const;
 export type Variaveis = Record<(typeof VARIAVEIS)[number]["k"], string>;
 
@@ -32,6 +39,7 @@ const HORA = 3600_000, MIN = 60_000;
 /** Início do atendimento como instante absoluto. */
 export const inicioDe = (a: Pick<Agendamento, "data" | "hora">) => Date.parse(`${a.data}T${a.hora}:00-03:00`);
 /** Até quando um lembrete atrasado ainda vale (se o agendador ficar fora do ar): 1/4 da antecedência, entre 15 min e 6 h. */
+export const ATRASO_DEPOIS = 12 * HORA;
 export const atrasoMax = (minutosAntes: number) => Math.min(6 * HORA, Math.max(15 * MIN, (minutosAntes * MIN) / 4));
 
 /** Só agendamentos vivos e confirmados (sinal ou total pago) recebem mensagens. */
@@ -47,8 +55,9 @@ export function normalizarTelefone(v: string): string | null {
 
 const brl = (n: unknown) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
-export function variaveisDe(a: Pick<Agendamento, "clienteNome" | "servicoNome" | "data" | "hora"> & Partial<Pick<Agendamento, "valor">> & { sinal?: unknown }): Variaveis {
+export function variaveisDe(a: Pick<Agendamento, "clienteNome" | "servicoNome" | "data" | "hora"> & Partial<Pick<Agendamento, "valor">> & { sinal?: unknown }, avaliacao = ""): Variaveis {
   return {
+    avaliacao,
     nome: String(a.clienteNome ?? "").trim().split(/\s+/)[0] ?? "", servico: a.servicoNome, dia: DIAS[new Date(a.data + "T12:00:00Z").getUTCDay()] ?? "",
     data: a.data.split("-").reverse().join("/"), hora: a.hora, valor: brl(a.valor), sinal: brl(a.sinal),
   };
@@ -74,46 +83,58 @@ export function paraMeta(texto: string): { corpo: string; ordem: (keyof Variavei
 }
 
 export type Devido = { agendamento: Agendamento; mensagem: Mensagem; telefone: string | null; texto: string; vars: Variaveis; ordem: (keyof Variaveis)[] };
-const montarDevido = (a: Agendamento, m: Mensagem): Devido => {
-  const vars = variaveisDe(a);
+/** Mensagem que usa {avaliacao} sem link configurado não é enviada (sairia um texto quebrado). */
+const usaAvaliacao = (m: Mensagem) => /\{avaliacao\}/.test(m.texto);
+const montarDevido = (a: Agendamento, m: Mensagem, avaliacao: string): Devido | null => {
+  if (usaAvaliacao(m) && !avaliacao.trim()) return null;
+  const vars = variaveisDe(a, avaliacao.trim());
   return { agendamento: a, mensagem: m, telefone: normalizarTelefone(a.clienteWhats), texto: montarTexto(m.texto, vars), vars, ordem: paraMeta(m.texto).ordem };
 };
 
 /**
- * Mensagens "antes do atendimento" que devem sair agora. Regras:
- * - mensagem ligada e agendamento confirmado (não cancelado/concluído, sinal pago);
- * - já passou a hora de enviar (início − antecedência) e ainda não é tarde demais; o atendimento não começou;
- * - agendamento criado DEPOIS da hora do lembrete não recebe aquele lembrete
- *   (ex.: marcado com menos de 24h de antecedência não recebe o de 24h; com menos de 3h, nenhum);
- * - já registrados (`jaTem`, "idAgendamento:idMensagem") são ignorados.
+ * Mensagens "antes" e "depois do atendimento" que devem sair agora. Regras:
+ * - mensagem ligada e agendamento com sinal pago e não cancelado;
+ * - "antes": só agendamentos ainda "agendado", depois da hora (início − tempo) e antes do início; agendamento criado
+ *   DEPOIS da hora do lembrete não recebe aquele lembrete (marcado com menos de 24h: só o de 3h; com menos de 3h: nenhum);
+ * - "depois": vale também para atendimento marcado como concluído; sai quando passa (fim + tempo) e até 12h depois;
+ * - já registrados (`jaTem`, "idAgendamento:idMensagem") são ignorados, então cada mensagem sai uma única vez.
  */
-export function mensagensAntesDevidas(agenda: Agendamento[], msgs: Mensagem[], agora: number, jaTem: Set<string>): Devido[] {
+export function mensagensAgendadasDevidas(agenda: Agendamento[], msgs: Mensagem[], agora: number, jaTem: Set<string>, avaliacao = ""): Devido[] {
   const out: Devido[] = [];
   for (const a of agenda) {
-    if (!confirmado(a)) continue;
+    if (a.status === "cancelado" || !(a.pago === "sinal" || a.pago === "total")) continue;
     const ini = inicioDe(a);
-    if (!Number.isFinite(ini) || agora >= ini) continue;
+    if (!Number.isFinite(ini)) continue;
     const criado = Date.parse(a.criadoEm);
     for (const m of msgs) {
-      if (m.gatilho !== "antes" || !m.ativo || !(m.minutosAntes > 0) || jaTem.has(`${a.id}:${m.id}`)) continue;
-      const alvo = ini - m.minutosAntes * MIN;
-      if (agora < alvo || agora > alvo + atrasoMax(m.minutosAntes)) continue;
-      if (Number.isFinite(criado) && criado > alvo) continue;
-      out.push(montarDevido(a, m));
+      if (!m.ativo || !(m.minutosAntes > 0) || jaTem.has(`${a.id}:${m.id}`)) continue;
+      let d: Devido | null = null;
+      if (m.gatilho === "antes") {
+        if (a.status !== "agendado" || agora >= ini) continue;
+        const alvo = ini - m.minutosAntes * MIN;
+        if (agora < alvo || agora > alvo + atrasoMax(m.minutosAntes)) continue;
+        if (Number.isFinite(criado) && criado > alvo) continue;
+        d = montarDevido(a, m, avaliacao);
+      } else if (m.gatilho === "depois") {
+        const alvo = ini + (Number(a.duracao) || 0) * MIN + m.minutosAntes * MIN;
+        if (agora < alvo || agora > alvo + ATRASO_DEPOIS) continue;
+        d = montarDevido(a, m, avaliacao);
+      }
+      if (d) out.push(d);
     }
   }
   return out;
 }
 
 /** Mensagens "pagamento confirmado" para um agendamento recém-pago (o atendimento ainda não pode ter começado). */
-export function mensagensPagamento(a: Agendamento, msgs: Mensagem[], agora: number): Devido[] {
+export function mensagensPagamento(a: Agendamento, msgs: Mensagem[], agora: number, avaliacao = ""): Devido[] {
   if (!confirmado(a) || !(inicioDe(a) > agora)) return [];
-  return msgs.filter((m) => m.gatilho === "pagamento" && m.ativo).map((m) => montarDevido(a, m));
+  return msgs.filter((m) => m.gatilho === "pagamento" && m.ativo).map((m) => montarDevido(a, m, avaliacao)).filter((d): d is Devido => !!d);
 }
 
 /** Lê a lista salva (doc/mensagens) ou usa o padrão; ignora itens malformados. */
 export function lerMensagens(raw: unknown): Mensagem[] {
   if (!Array.isArray(raw)) return MENSAGENS_PADRAO;
-  return raw.filter((m): m is Mensagem => !!m && typeof m.id === "string" && typeof m.texto === "string" && (m.gatilho === "pagamento" || m.gatilho === "antes"))
+  return raw.filter((m): m is Mensagem => !!m && typeof m.id === "string" && typeof m.texto === "string" && (m.gatilho === "pagamento" || m.gatilho === "antes" || m.gatilho === "depois"))
     .map((m) => ({ ...m, ativo: m.ativo !== false, minutosAntes: Number(m.minutosAntes) || 0, nome: String(m.nome ?? ""), modeloMeta: String(m.modeloMeta ?? "") }));
 }

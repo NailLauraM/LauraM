@@ -22,6 +22,8 @@ WhatsApp Manager → **Modelos de mensagem** → Criar. Categoria **Utilidade**,
 - `lembrete_1_dia`
 - `lembrete_3_horas`
 
+Para **pedir avaliação depois do atendimento**, use o botão "Modelo: pedir avaliação" em Mensagens (modelo `pedido_avaliacao`, enviado 2h depois do fim do atendimento, ajustável) e preencha o **Link de avaliação** (ex.: Google Meu Negócio). A mensagem só sai se o link estiver preenchido.
+
 A aprovação costuma sair em minutos (até 1 dia). **Sempre que mudar o texto de uma mensagem ou criar uma nova, cadastre um modelo novo na Meta** (a Meta não deixa editar o texto de um modelo aprovado sem nova análise) e use o nome dele no painel. Regras da Meta: sem variável no começo ou no fim do texto, sem tabulação.
 
 ## 4. Variáveis na Vercel (Settings → Environment Variables, Production)

@@ -2,11 +2,16 @@ import "server-only";
 import { after } from "next/server";
 import { db } from "./db";
 import { enviarWhatsApp, provedorAtivo } from "./whatsapp";
-import { lerMensagens, mensagensAntesDevidas, mensagensPagamento, type Devido } from "@/lib/lembretes";
+import { ATRASO_DEPOIS, lerMensagens, mensagensAgendadasDevidas, mensagensPagamento, type Devido } from "@/lib/lembretes";
 import { addDays, type Agendamento } from "@/lib/domain";
 
 const MAX_TENTATIVAS = 3;
 type Linha = { agendamento_id: string; mensagem_id: string; status: "enviando" | "enviado" | "falhou"; tentativas: number };
+
+async function lerAvaliacao(): Promise<string> {
+  const { data } = await db().from("records").select("data").eq("collection", "doc").eq("id", "settings").maybeSingle();
+  return String((data as { data?: { v?: { linkAvaliacao?: string } } } | null)?.data?.v?.linkAvaliacao ?? "");
+}
 
 async function lerListaMensagens() {
   const { data } = await db().from("records").select("data").eq("collection", "doc").eq("id", "mensagens").maybeSingle();
@@ -57,16 +62,18 @@ export async function rodarLembretes(agora = Date.now()) {
     .eq("status", "enviando").lt("atualizado_em", new Date(agora - 15 * 60_000).toISOString());
 
   const hoje = new Date(agora).toLocaleDateString("sv-SE", { timeZone: "America/Fortaleza" });
-  const maiorAntecedencia = Math.max(0, ...msgs.filter((m) => m.gatilho === "antes" && m.ativo).map((m) => m.minutosAntes));
-  const { data } = await db().from("records").select("data").eq("collection", "agenda").gte("data->>data", hoje).lte("data->>data", addDays(hoje, Math.ceil(maiorAntecedencia / 1440) + 1));
+  const avaliacao = await lerAvaliacao();
+  const dias = (g: string) => Math.ceil(Math.max(0, ...msgs.filter((m) => m.gatilho === g && m.ativo).map((m) => m.minutosAntes)) / 1440);
+  const desde = addDays(hoje, -(dias("depois") + Math.ceil(ATRASO_DEPOIS / 86_400_000) + 1));
+  const { data } = await db().from("records").select("data").eq("collection", "agenda").gte("data->>data", desde).lte("data->>data", addDays(hoje, dias("antes") + 1));
   const agenda = ((data ?? []) as { data: Agendamento }[]).map((r) => r.data);
   if (!agenda.length) return resumo;
 
   const existentes = await linhasDe(agenda.map((a) => a.id));
   const jaTem = naoRepetir(existentes);
-  const devidos = mensagensAntesDevidas(agenda, msgs, agora, jaTem);
+  const devidos = mensagensAgendadasDevidas(agenda, msgs, agora, jaTem, avaliacao);
   // pagamento confirmado há pouco (a chamada direta do webhook pode ter falhado)
-  for (const a of agenda) if (a.pagoEm && agora - Date.parse(a.pagoEm) < 2 * 3600_000) devidos.push(...mensagensPagamento(a, msgs, agora).filter((d) => !jaTem.has(`${a.id}:${d.mensagem.id}`)));
+  for (const a of agenda) if (a.pagoEm && agora - Date.parse(a.pagoEm) < 2 * 3600_000) devidos.push(...mensagensPagamento(a, msgs, agora, avaliacao).filter((d) => !jaTem.has(`${a.id}:${d.mensagem.id}`)));
   resumo.devidos = devidos.length;
   if (!devidos.length) return resumo;
   if (!resumo.provedor) { resumo.pausado = "nenhum provedor de WhatsApp configurado"; return resumo; }
@@ -79,7 +86,7 @@ export function avisarPagamentoConfirmado(a: Agendamento) {
   const tarefa = async () => {
     try {
       if (!provedorAtivo()) return;
-      const devidos = mensagensPagamento(a, await lerListaMensagens(), Date.now());
+      const devidos = mensagensPagamento(a, await lerListaMensagens(), Date.now(), await lerAvaliacao());
       if (!devidos.length) return;
       const ex = await linhasDe([a.id]);
       const jaTem = naoRepetir(ex);

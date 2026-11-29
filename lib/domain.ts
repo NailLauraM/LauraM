@@ -23,6 +23,8 @@ export type Settings = {
   instagram: string; whatsapp: string; whatsappMsg: string; whatsappMsgFidelidade: string; fidelidadeMeta: number;
   sinalTipo: "percentual" | "fixo"; sinalValor: number; validadeMin: number; pixContingencia: string; textoQr: string;
   mpAmbiente: "teste" | "producao"; descricaoFatura: string;
+  /** link para a cliente avaliar o atendimento (ex.: Google Meu Negócio); usado na variável {avaliacao} das mensagens */
+  linkAvaliacao: string;
 };
 
 export const defaultSettings: Settings = {
@@ -33,6 +35,7 @@ export const defaultSettings: Settings = {
   fidelidadeMeta: 10,
   mpAmbiente: "teste", descricaoFatura: "LAURA NAILS",
   sinalTipo: "percentual", sinalValor: 50, validadeMin: 30, pixContingencia: "",
+  linkAvaliacao: "",
   textoQr: "Envie o sinal de {valor} via Pix e encaminhe o comprovante para nosso WhatsApp.",
 };
 

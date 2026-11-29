@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import { K, uid, useStore } from "@/lib/data";
-import { MENSAGENS_PADRAO, type Mensagem, VARIAVEIS, montarTexto, paraMeta, variaveisDe } from "@/lib/lembretes";
+import { K, type Settings, defaultSettings, uid, useStore } from "@/lib/data";
+import { MENSAGEM_AVALIACAO, MENSAGENS_PADRAO, type Mensagem, VARIAVEIS, montarTexto, paraMeta, variaveisDe } from "@/lib/lembretes";
 import { Btn, Card, Field, Icon, Title, inp, useConfirm } from "./ui";
 
 type Envio = { mensagemId: string; status: string; erro: string | null; quando: string; cliente: string; data: string; hora: string };
 type Info = { provedor: string | null; modelos: Record<string, string> | null; envios: Envio[] };
-const exemplo = variaveisDe({ clienteNome: "Maria Silva", servicoNome: "Alongamento em gel", data: "2026-12-05", hora: "14:30", valor: 150, sinal: 75 });
+const exemplo = variaveisDe({ clienteNome: "Maria Silva", servicoNome: "Alongamento em gel", data: "2026-12-05", hora: "14:30", valor: 150, sinal: 75 }, "https://g.page/r/exemplo");
 const ROT: Record<string, string> = { enviado: "Enviado", falhou: "Falhou", enviando: "Enviando" };
 const MODELO: Record<string, string> = { APPROVED: "Aprovado", PENDING: "Em análise na Meta", REJECTED: "Rejeitado", PAUSED: "Pausado", DISABLED: "Desativado" };
 const UNID = { minutos: 1, horas: 60, dias: 1440 } as const;
@@ -16,6 +16,7 @@ const slug = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 
 export default function Mensagens() {
   const [lista, setLista] = useStore<Mensagem[]>(K.mensagens, MENSAGENS_PADRAO);
+  const [cfg, setCfg] = useStore<Settings>(K.settings, defaultSettings);
   const [info, setInfo] = useState<Info | null>(null);
   const [ask, confirmNode] = useConfirm();
   const [copiado, setCopiado] = useState("");
@@ -28,6 +29,7 @@ export default function Mensagens() {
   const edit = (id: string, p: Partial<Mensagem>) => setLista(lista.map((m) => (m.id === id ? { ...m, ...p } : m)));
   const nova = () => setLista([...lista, { id: "msg-" + uid(), nome: "Novo lembrete", ativo: false, gatilho: "antes", minutosAntes: 60, modeloMeta: "novo_lembrete",
     texto: "Oi, {nome}! Seu horário de {servico} é {dia}, {data} às {hora}. Te espero! 💖" }]);
+  const novaAvaliacao = () => setLista([...lista, { ...MENSAGEM_AVALIACAO, id: "msg-" + uid() }]);
   const copiar = async (id: string, t: string) => { try { await navigator.clipboard.writeText(t); setCopiado(id); setTimeout(() => setCopiado(""), 2000); } catch { /* sem permissão: o texto está visível para copiar à mão */ } };
 
   const statusModelo = (m: Mensagem) => {
@@ -39,9 +41,15 @@ export default function Mensagens() {
 
   return (
     <div className="space-y-5">
-      <Title sub="Mensagens automáticas enviadas por WhatsApp às clientes" action={<Btn onClick={nova}><Icon name="plus" className="h-4 w-4" />Nova mensagem</Btn>}>Mensagens</Title>
+      <Title sub="Mensagens automáticas enviadas por WhatsApp às clientes" action={<div className="flex flex-wrap gap-2"><Btn kind="soft" onClick={novaAvaliacao}>Modelo: pedir avaliação</Btn><Btn onClick={nova}><Icon name="plus" className="h-4 w-4" />Nova mensagem</Btn></div>}>Mensagens</Title>
       {info && !info.provedor && <p role="status" className="rounded-2xl bg-sand px-4 py-3 text-sm font-semibold text-cocoa">Envio ainda não ativado: falta conectar o WhatsApp (API da Meta). Você já pode ajustar os textos.</p>}
       <p className="text-xs text-cocoa/75">Com a API oficial da Meta, cada mensagem usa um <b>modelo aprovado</b>. Depois de editar um texto, cadastre um modelo novo na Meta com o texto mostrado em cada cartão e use o mesmo nome aqui. Variáveis: {VARIAVEIS.map((v) => `{${v.k}}`).join(" ")}.</p>
+
+      <Card>
+        <Field label="Link de avaliação" hint="Usado na variável {avaliacao} (ex.: link de avaliação do Google Meu Negócio). Mensagens com {avaliacao} só são enviadas se este link estiver preenchido.">
+          <input className={inp} inputMode="url" placeholder="https://g.page/r/..." maxLength={300} value={cfg.linkAvaliacao ?? ""} onChange={(e) => setCfg({ ...cfg, linkAvaliacao: e.target.value.trim() })} />
+        </Field>
+      </Card>
 
       {lista.length === 0 && <Card><p className="text-sm text-cocoa/80">Nenhuma mensagem. Toque em “Nova mensagem”.</p></Card>}
       {lista.map((m) => {
@@ -58,13 +66,14 @@ export default function Mensagens() {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Quando enviar">
-                <select className={inp} value={m.gatilho} onChange={(e) => edit(m.id, { gatilho: e.target.value as Mensagem["gatilho"], minutosAntes: e.target.value === "antes" ? m.minutosAntes || 60 : 0 })}>
-                  <option value="pagamento">Quando o pagamento do sinal for confirmado</option>
+                <select className={inp} value={m.gatilho} onChange={(e) => edit(m.id, { gatilho: e.target.value as Mensagem["gatilho"], minutosAntes: e.target.value === "pagamento" ? 0 : m.minutosAntes || (e.target.value === "depois" ? 120 : 60) })}>
+                  <option value="pagamento">Pagamento confirmado</option>
                   <option value="antes">Antes do atendimento</option>
+                  <option value="depois">Depois do atendimento</option>
                 </select>
               </Field>
-              {m.gatilho === "antes" && (
-                <Field label="Quanto tempo antes">
+              {m.gatilho !== "pagamento" && (
+                <Field label={m.gatilho === "antes" ? "Quanto tempo antes do início" : "Quanto tempo depois do fim"}>
                   <div className="flex gap-2">
                     <input className={inp} inputMode="numeric" value={String(Math.round(m.minutosAntes / UNID[un]))} onChange={(e) => edit(m.id, { minutosAntes: Math.min(14 * 1440, Math.max(1, parseInt(e.target.value) || 1) * UNID[un]) })} />
                     <select aria-label="Unidade" className={inp} value={un} onChange={(e) => edit(m.id, { minutosAntes: Math.round(m.minutosAntes / UNID[un]) * UNID[e.target.value as Unid] })}>
@@ -81,7 +90,8 @@ export default function Mensagens() {
             <div className="flex flex-wrap gap-1.5" aria-label="Inserir variável">
               {VARIAVEIS.map((v) => <button key={v.k} type="button" title={v.d} onClick={() => edit(m.id, { texto: `${m.texto}{${v.k}}` })} className="rounded-full bg-sand px-3 py-1.5 text-xs font-semibold text-cocoa">{`{${v.k}}`}</button>)}
             </div>
-            <p className="rounded-2xl bg-white/60 p-3 text-sm text-cocoa"><b>Prévia:</b> {montarTexto(m.texto, exemplo)}</p>
+            {/\{avaliacao\}/.test(m.texto) && !(cfg.linkAvaliacao ?? "").trim() && <p role="alert" className="text-xs font-semibold text-rose-800">⚠ Esta mensagem usa {"{avaliacao}"} mas o link de avaliação (acima) está vazio: ela não será enviada.</p>}
+            <p className="rounded-2xl bg-white/60 p-3 text-sm text-cocoa"><b>Prévia:</b> {montarTexto(m.texto, { ...exemplo, avaliacao: cfg.linkAvaliacao || "https://g.page/r/exemplo" })}</p>
 
             <div className="space-y-2 rounded-2xl bg-white/60 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
