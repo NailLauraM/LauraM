@@ -90,7 +90,7 @@ export default function Mensagens() {
             <div className="flex flex-wrap gap-1.5" aria-label="Inserir variável">
               {VARIAVEIS.map((v) => <button key={v.k} type="button" title={v.d} onClick={() => edit(m.id, { texto: `${m.texto}{${v.k}}` })} className="rounded-full bg-sand px-3 py-1.5 text-xs font-semibold text-cocoa">{`{${v.k}}`}</button>)}
             </div>
-            {/\{avaliacao\}/.test(m.texto) && !(cfg.linkAvaliacao ?? "").trim() && <p role="alert" className="text-xs font-semibold text-rose-800">⚠ Esta mensagem usa {"{avaliacao}"} mas o link de avaliação (acima) está vazio: ela não será enviada.</p>}
+            {meta.ordem.includes("avaliacao") && !(cfg.linkAvaliacao ?? "").trim() && <p role="alert" className="text-xs font-semibold text-rose-800">⚠ Esta mensagem usa {"{avaliacao}"} mas o link de avaliação (acima) está vazio: ela não será enviada.</p>}
             <p className="rounded-2xl bg-white/60 p-3 text-sm text-cocoa"><b>Prévia:</b> {montarTexto(m.texto, { ...exemplo, avaliacao: cfg.linkAvaliacao || "https://g.page/r/exemplo" })}</p>
 
             <div className="space-y-2 rounded-2xl bg-white/60 p-3">
