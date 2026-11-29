@@ -63,29 +63,47 @@ export function variaveisDe(a: Pick<Agendamento, "clienteNome" | "servicoNome" |
   };
 }
 
-/** Troca {nome}, {servico}... no texto (variável desconhecida fica como está). */
-export const montarTexto = (modelo: string, v: Variaveis) => modelo.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? v[k as keyof Variaveis] : m)).trim();
+const chave = (t: string) => t.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** {nome} ou {{nome}} (aceita espaços, maiúsculas e acentos: { Serviço }). Qualquer outra coisa entre chaves, como {1} ou {{1}}, é inválida. */
+const MARCADOR = /\{\{([^{}]*)\}\}|\{([^{}]*)\}/g;
+const nomeVariavel = (bruto: string): keyof Variaveis | null => { const k = chave(bruto); return VARIAVEIS.some((v) => v.k === k) ? (k as keyof Variaveis) : null; };
+
+/** Marcadores entre chaves que não são variáveis conhecidas (ex.: "{1}", "{{1}}", "{cliente}"), na ordem em que aparecem. */
+export function marcadoresInvalidos(texto: string): string[] {
+  const out: string[] = [];
+  for (const m of texto.matchAll(MARCADOR)) if (!nomeVariavel(m[1] ?? m[2])) out.push(m[0]);
+  return out;
+}
+
+/** Troca {nome}, {servico}... no texto. Marcador inválido fica como está (a mensagem com marcador inválido não é enviada). */
+export const montarTexto = (modelo: string, v: Variaveis) => modelo.replace(MARCADOR, (m, d: string | undefined, u: string | undefined) => { const k = nomeVariavel(d ?? u ?? ""); return k ? v[k] : m; }).trim();
+
+/** Limpa o texto para a Meta: quebras de linha padrão, sem espaço no fim das linhas e no máximo uma linha em branco seguida. */
+const limpar = (t: string) => t.replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 
 /**
- * Texto para cadastrar como modelo na Meta: cada {variavel} vira {{1}}, {{2}}... na ordem em que aparece,
- * e `ordem` diz qual variável vai em cada posição na hora do envio.
+ * Texto para cadastrar como modelo na Meta: cada variável vira {{1}}, {{2}}... na ordem em que aparece
+ * (uma repetida ganha um número novo), e `ordem` diz qual variável vai em cada número na hora do envio.
+ * A numeração e `ordem` saem da mesma passada, então sempre correspondem.
  */
 export function paraMeta(texto: string): { corpo: string; ordem: (keyof Variaveis)[]; avisos: string[] } {
   const ordem: (keyof Variaveis)[] = []; const avisos: string[] = [];
-  const corpo = texto.trim().replace(/\{(\w+)\}/g, (m, k: string) => {
-    if (!VARIAVEIS.some((v) => v.k === k)) { avisos.push(`Variável desconhecida: {${k}}`); return m; }
-    ordem.push(k as keyof Variaveis); return `{{${ordem.length}}}`;
+  const corpo = limpar(texto).replace(MARCADOR, (m, d: string | undefined, u: string | undefined) => {
+    const k = nomeVariavel(d ?? u ?? "");
+    if (!k) { avisos.push(`"${m}" não é uma variável válida. Use nomes como {nome}, {data}, {hora} (os botões abaixo do texto inserem certo). Enquanto estiver assim, a mensagem não é enviada.`); return `‹corrija: ${m.replace(/[{}]/g, "")}›`; }
+    ordem.push(k); return `{{${ordem.length}}}`;
   });
-  if (/^\{\{\d+\}\}/.test(corpo) || /\{\{\d+\}\}[\s.!?]*$/.test(corpo)) avisos.push("A Meta não aceita variável no começo ou no fim do texto.");
-  if (/\n\s*\n\s*\n|[\t]|\s{5,}/.test(corpo)) avisos.push("A Meta não aceita tabulação, 3 quebras de linha seguidas nem 5 espaços seguidos.");
+  if (/^\{\{\d+\}\}/.test(corpo) || /\{\{\d+\}\}\s*$/.test(corpo)) avisos.push("A Meta não aceita variável no começo ou no fim do texto.");
+  if (/\t|[ ]{5,}/.test(corpo)) avisos.push("A Meta não aceita tabulação nem 5 espaços seguidos.");
   if (corpo.length > 1024) avisos.push("Texto acima de 1024 caracteres.");
   return { corpo, ordem, avisos };
 }
 
 export type Devido = { agendamento: Agendamento; mensagem: Mensagem; telefone: string | null; texto: string; vars: Variaveis; ordem: (keyof Variaveis)[] };
 /** Mensagem que usa {avaliacao} sem link configurado não é enviada (sairia um texto quebrado). */
-const usaAvaliacao = (m: Mensagem) => /\{avaliacao\}/.test(m.texto);
+const usaAvaliacao = (m: Mensagem) => paraMeta(m.texto).ordem.includes("avaliacao");
 const montarDevido = (a: Agendamento, m: Mensagem, avaliacao: string): Devido | null => {
+  if (marcadoresInvalidos(m.texto).length) return null; // texto com marcador quebrado ({1}, {{1}}...) nunca é enviado
   if (usaAvaliacao(m) && !avaliacao.trim()) return null;
   const vars = variaveisDe(a, avaliacao.trim());
   return { agendamento: a, mensagem: m, telefone: normalizarTelefone(a.clienteWhats), texto: montarTexto(m.texto, vars), vars, ordem: paraMeta(m.texto).ordem };
