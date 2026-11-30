@@ -15,6 +15,8 @@ export type Agendamento = {
   id: string; clienteNome: string; clienteWhats: string; servicoId: string; servicoNome: string; adicionais: string[];
   data: string; hora: string; duracao: number; valor: number; pago: "nao" | "sinal" | "total"; status: "agendado" | "concluido" | "cancelado"; fidelidade: boolean; criadoEm: string;
   expira?: string; sinal?: number; pagoEm?: string; formato?: string; tamanho?: string; obs?: string; origem?: "site" | "painel"; adicionaisNomes?: string[];
+  /** pagamento antes de "Concluir atendimento"; usado por "Retomar" para desfazer */
+  pagoAntes?: "nao" | "sinal" | "total";
 };
 export type Bloqueio = { id: string; inicio: string; fim: string; motivo: string };
 export type Custo = { id: string; descricao: string; valor: number; tipo: "fixo" | "variavel"; data: string };

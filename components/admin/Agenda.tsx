@@ -185,7 +185,8 @@ export default function Agenda() {
 
       <Sheet open={!!det} onClose={() => { setDet(null); setRe(null); }} title="Agendamento"
         footer={det && <>
-          {det.status === "agendado" && <Btn className="flex-1" onClick={() => { setAgenda((l) => l.map((x) => x.id === det.id ? { ...x, status: "concluido", pago: "total" } : x)); setDet(null); setRe(null); }}>Concluir atendimento</Btn>}
+          {det.status === "agendado" && <Btn className="flex-1" onClick={() => { setAgenda((l) => l.map((x) => x.id === det.id ? { ...x, status: "concluido", pagoAntes: x.pago, pago: "total" } : x)); setDet(null); setRe(null); }}>Concluir atendimento</Btn>}
+          {det.status === "concluido" && <Btn className="flex-1" onClick={() => ask({ title: "Retomar este atendimento?", text: "Ele volta para agendado e o pagamento volta ao que era antes de concluir (em registros antigos, fica como está).", label: "Sim, retomar", onYes: () => { setAgenda((l) => l.map((x) => { if (x.id !== det.id) return x; const { pagoAntes, ...r } = x; return { ...r, status: "agendado", pago: pagoAntes ?? x.pago }; })); setDet(null); setRe(null); } })}>Retomar atendimento</Btn>}
           {det.status !== "cancelado" && <Btn kind="danger" className="flex-1" onClick={() => ask({ title: "Cancelar este agendamento?", text: "O horário ficará livre novamente.", label: "Sim, cancelar", onYes: () => { setAgenda((l) => l.map((x) => x.id === det.id ? { ...x, status: "cancelado" } : x)); setDet(null); setRe(null); } })}>Cancelar</Btn>}</>}>
         {det && <div className="space-y-3 text-cocoa">
           <div>
