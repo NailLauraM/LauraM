@@ -20,6 +20,7 @@ export default function Agenda() {
   const [novo, setNovo] = useState<null | { cliente: string; nome: string; whats: string; servicoId: string; ads: string[]; data: string; hora: string; valor: string; pago: Agendamento["pago"] }>(null);
   const [blk, setBlk] = useState<Bloqueio | null>(null);
   const [det, setDet] = useState<Agendamento | null>(null);
+  const [re, setRe] = useState<null | { data: string; hora: string }>(null);
   const [err, setErr] = useState("");
 
   const blocked = (d: string) => bloqueios.find((b) => d >= b.inicio && d <= b.fim);
@@ -39,6 +40,15 @@ export default function Agenda() {
   const total = (sv?.preco ?? 0) + (novo ? adicionais.filter((a) => novo.ads.includes(a.id)).reduce((t, a) => t + a.preco, 0) : 0);
   const slots = useMemo(() => (novo && dur ? slotsDoDia(novo.data, dur, agenda, bloqueios) : []), [novo, dur, agenda, bloqueios]);
 
+  const reSlots = useMemo(() => (re && det ? slotsDoDia(re.data, det.duracao, agenda, bloqueios, det.id) : []), [re, det, agenda, bloqueios]);
+  function reagendar() {
+    if (!re || !det) return;
+    if (!re.hora) return setErr("Escolha um horário disponível.");
+    if (re.data === det.data && re.hora === det.hora) { setRe(null); return; }
+    setAgenda((l) => l.map((x) => x.id === det.id ? { ...x, data: re.data, hora: re.hora } : x));
+    setDet({ ...det, data: re.data, hora: re.hora }); setDay(re.data); setRe(null); setErr("");
+  }
+
   const openNovo = (data = day, hora = "") => { setErr(""); setNovo({ cliente: "", nome: "", whats: "", servicoId: ativos[0]?.id ?? "", ads: [], data, hora, valor: "", pago: "nao" }); };
   const upd = (p: Partial<NonNullable<typeof novo>>) => novo && setNovo({ ...novo, ...p });
 
@@ -54,7 +64,7 @@ export default function Agenda() {
   }
 
   const apptBtn = (a: Agendamento) => (
-    <button key={a.id} onClick={() => setDet(a)} className={`w-full rounded-2xl p-3 text-left text-sm ${a.status === "concluido" ? "bg-beige/60" : "bg-cocoa text-white"}`}>
+    <button key={a.id} onClick={() => { setDet(a); setRe(null); }} className={`w-full rounded-2xl p-3 text-left text-sm ${a.status === "concluido" ? "bg-beige/60" : "bg-cocoa text-white"}`}>
       <span className="font-bold">{a.hora}</span> · {a.clienteNome}<span className="block truncate text-xs opacity-80">{a.servicoNome}</span>
     </button>
   );
@@ -83,7 +93,7 @@ export default function Agenda() {
         <div className="space-y-2">
           {blocked(day) && <Card className="bg-rose-50"><p className="text-sm font-semibold text-rose-900">Dia bloqueado{blocked(day)!.motivo ? `: ${blocked(day)!.motivo}` : ""}. Clientes não conseguem agendar.</p></Card>}
           {byDay(day).length === 0 ? <Empty>Nenhum agendamento neste dia.</Empty> : byDay(day).map((a) => (
-            <button key={a.id} onClick={() => setDet(a)} className="flex w-full items-center gap-3 rounded-2xl bg-white/75 p-3 text-left ring-1 ring-cocoa/5">
+            <button key={a.id} onClick={() => { setDet(a); setRe(null); }} className="flex w-full items-center gap-3 rounded-2xl bg-white/75 p-3 text-left ring-1 ring-cocoa/5">
               <span className="grid h-12 w-16 shrink-0 place-items-center rounded-xl bg-cocoa text-sm font-bold text-white">{a.hora}</span>
               <span className="min-w-0 flex-1"><span className="block truncate font-bold text-cocoa">{a.clienteNome}</span><span className="block truncate text-sm text-cocoa/80">{a.servicoNome} · {a.duracao} min</span></span>
               <span className="shrink-0 text-right text-sm font-semibold text-cocoa">{brl(a.valor)}<span className="block text-[11px] font-medium text-cocoa/75">{a.status === "concluido" ? "Concluído" : a.pago === "total" ? "Pago" : a.pago === "sinal" ? "Sinal pago" : "Sem pagamento"}</span></span>
@@ -173,16 +183,45 @@ export default function Agenda() {
         </>}
       </Sheet>
 
-      <Sheet open={!!det} onClose={() => setDet(null)} title="Agendamento"
+      <Sheet open={!!det} onClose={() => { setDet(null); setRe(null); }} title="Agendamento"
         footer={det && <>
-          {det.status === "agendado" && <Btn className="flex-1" onClick={() => { setAgenda((l) => l.map((x) => x.id === det.id ? { ...x, status: "concluido", pago: "total" } : x)); setDet(null); }}>Concluir atendimento</Btn>}
-          <Btn kind="danger" className="flex-1" onClick={() => ask({ title: "Cancelar este agendamento?", text: "O horário ficará livre novamente.", label: "Sim, cancelar", onYes: () => { setAgenda((l) => l.map((x) => x.id === det.id ? { ...x, status: "cancelado" } : x)); setDet(null); } })}>Cancelar</Btn></>}>
-        {det && <dl className="space-y-1 text-sm text-cocoa">
-          <p className="text-lg font-bold">{det.clienteNome}</p><p>{fmtDate(det.data)} às {det.hora} · {det.duracao} min</p><p>{det.servicoNome}</p><p className="font-bold">{brl(det.valor)}</p>
+          {det.status === "agendado" && <Btn className="flex-1" onClick={() => { setAgenda((l) => l.map((x) => x.id === det.id ? { ...x, status: "concluido", pago: "total" } : x)); setDet(null); setRe(null); }}>Concluir atendimento</Btn>}
+          {det.status !== "cancelado" && <Btn kind="danger" className="flex-1" onClick={() => ask({ title: "Cancelar este agendamento?", text: "O horário ficará livre novamente.", label: "Sim, cancelar", onYes: () => { setAgenda((l) => l.map((x) => x.id === det.id ? { ...x, status: "cancelado" } : x)); setDet(null); setRe(null); } })}>Cancelar</Btn>}</>}>
+        {det && <div className="space-y-3 text-cocoa">
+          <div>
+            <p className="break-words text-xl font-extrabold leading-tight">{det.clienteNome}</p>
+            <span className="mt-1.5 inline-block rounded-full bg-sand px-3 py-1 text-xs font-bold">{det.status === "concluido" ? "Concluído" : det.status === "cancelado" ? "Cancelado" : "Agendado"}</span>
+          </div>
+
+          <div className="rounded-2xl bg-white/75 p-4 ring-1 ring-cocoa/5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-cocoa/70">Data e horário</p>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-base font-bold">{DIAS[dow(det.data)]}, {fmtDate(det.data)} às {det.hora}</p>
+              {det.status === "agendado" && !re && <Btn kind="soft" onClick={() => { setErr(""); setRe({ data: det.data, hora: det.hora }); }}>Reagendar</Btn>}
+            </div>
+            <p className="text-sm text-cocoa/80">Duração: {det.duracao} min</p>
+            {re && <div className="mt-3 space-y-3 border-t border-cocoa/10 pt-3">
+              <Field label="Nova data"><DateField value={re.data} min={todayISO()} onChange={(v) => setRe({ data: v || re.data, hora: "" })} /></Field>
+              <Field label="Novo horário">
+                {blocked(re.data) ? <p className="rounded-2xl bg-rose-50 p-3 text-sm text-rose-900">Data bloqueada. Escolha outro dia.</p> : reSlots.length === 0 ? <p className="rounded-2xl bg-sand p-3 text-sm text-cocoa/85">Sem horários livres neste dia.</p> : (
+                  <div className="grid grid-cols-4 gap-2">{reSlots.map((h) => <button type="button" key={h} onClick={() => setRe({ ...re, hora: h })} className={`rounded-xl py-2 text-sm font-semibold ${re.hora === h ? "bg-cocoa text-white" : "bg-sand text-cocoa"}`}>{h}</button>)}</div>)}
+              </Field>
+              {err && <p role="alert" className="text-sm font-semibold text-rose-700">{err}</p>}
+              <div className="flex gap-2"><Btn kind="soft" className="flex-1" onClick={() => { setRe(null); setErr(""); }}>Voltar</Btn><Btn className="flex-1" onClick={reagendar}>Confirmar nova data</Btn></div>
+            </div>}
+          </div>
+
+          <div className="rounded-2xl bg-white/75 p-4 ring-1 ring-cocoa/5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-cocoa/70">Serviço</p>
+            <p className="mt-1 break-words text-base font-bold">{det.servicoNome}</p>
+            <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-cocoa/70">Valor</p>
+            <p className="text-xl font-extrabold">{brl(det.valor)}</p>
+          </div>
+
           <Field label="Pagamento"><select className={inp} value={det.pago} onChange={(e) => { const v = e.target.value as Agendamento["pago"]; setAgenda((l) => l.map((x) => x.id === det.id ? { ...x, pago: v } : x)); setDet({ ...det, pago: v }); }}>
             <option value="nao">Não pago</option><option value="sinal">Sinal pago</option><option value="total">Pago 100%</option></select></Field>
-          {det.fidelidade && <p className="text-xs text-cocoa/75">Este serviço conta no cartão fidelidade quando pago 100%.</p>}
-        </dl>}
+          {det.fidelidade && <p className="rounded-2xl bg-sand p-3 text-xs text-cocoa/85">Este serviço conta no cartão fidelidade quando pago 100%. Ao concluir o atendimento, o valor é considerado pago por inteiro.</p>}
+        </div>}
       </Sheet>
       {confirmNode}
     </div>

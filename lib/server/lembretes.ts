@@ -95,3 +95,13 @@ export function avisarPagamentoConfirmado(a: Agendamento) {
   };
   try { after(tarefa); } catch { void tarefa(); }
 }
+
+/** Atendimento remarcado: apaga o registro dos lembretes "antes/depois" já enviados (ou pendentes) da data antiga, para que saiam de novo na data nova. A mensagem de pagamento confirmado não se repete. */
+export async function reiniciarLembretes(agendamentoId: string) {
+  const msgs = await lerListaMensagens();
+  const manter = msgs.filter((m) => m.gatilho === "pagamento").map((m) => m.id);
+  let q = db().from("mensagens_envios").delete().eq("agendamento_id", agendamentoId).neq("status", "enviando");
+  if (manter.length) q = q.not("mensagem_id", "in", `(${manter.map((i) => `"${i.replace(/"/g, "")}"`).join(",")})`);
+  const { error } = await q;
+  if (error) throw error;
+}

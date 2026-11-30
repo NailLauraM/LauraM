@@ -1,6 +1,7 @@
 import { err, isAdmin, json, sameOrigin, sessaoAtual } from "@/lib/server/auth";
 import { configured, db } from "@/lib/server/db";
 import { COLLECTIONS, expirarReservas, listar, visivelPara, type Rec } from "@/lib/server/records";
+import { reiniciarLembretes } from "@/lib/server/lembretes";
 import { campoDuplicado, campoEmUso, MSG_DUPLICADO, senhaDoCliente, validarCliente } from "@/lib/server/clientes";
 
 type Ctx = { params: Promise<{ collection: string }> };
@@ -46,10 +47,17 @@ export async function PUT(req: Request, { params }: Ctx) {
       if (!antes || antes.nascimento !== v.data.nascimento) secret = await senhaDoCliente(String(v.data.nascimento));
     }
     if (collection === "agenda" && !(rec.data && rec.hora && rec.duracao)) return err("Agendamento incompleto.");
+    let remarcado = false;
+    if (collection === "agenda") {
+      const { data: ex } = await db().from("records").select("data").eq("collection", "agenda").eq("id", rec.id).maybeSingle();
+      const antes = (ex as { data: Rec } | null)?.data;
+      remarcado = !!antes && (antes.data !== rec.data || antes.hora !== rec.hora);
+    }
     const row: Record<string, unknown> = { collection, id: rec.id, data };
     if (secret) row.secret = secret;
     const { error } = await db().from("records").upsert(row, { onConflict: "collection,id" });
     if (error) return campoDuplicado(error) ? err(MSG_DUPLICADO[campoDuplicado(error)!], 409) : err("Não foi possível salvar.", 500);
+    if (remarcado) await reiniciarLembretes(rec.id).catch((e) => console.error("reiniciar lembretes", e));
   }
   if (remove.length) {
     const { error } = await db().from("records").delete().eq("collection", collection).in("id", remove);
