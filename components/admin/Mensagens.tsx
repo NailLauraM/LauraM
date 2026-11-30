@@ -5,7 +5,7 @@ import { MENSAGEM_AVALIACAO, MENSAGENS_PADRAO, type Mensagem, VARIAVEIS, montarT
 import { Btn, Card, Field, Icon, Title, inp, useConfirm } from "./ui";
 
 type Envio = { mensagemId: string; status: string; erro: string | null; quando: string; cliente: string; data: string; hora: string };
-type Info = { provedor: string | null; modelos: Record<string, string> | null; envios: Envio[] };
+type Info = { ultimaCron: number | null; provedor: string | null; modelos: Record<string, string> | null; envios: Envio[] };
 const exemplo = variaveisDe({ clienteNome: "Maria Silva", servicoNome: "Alongamento em gel", data: "2026-12-05", hora: "14:30", valor: 150, sinal: 75 }, "https://g.page/r/exemplo");
 const ROT: Record<string, string> = { enviado: "Enviado", falhou: "Falhou", enviando: "Enviando" };
 const MODELO: Record<string, string> = { APPROVED: "Aprovado", PENDING: "Em análise na Meta", REJECTED: "Rejeitado", PAUSED: "Pausado", DISABLED: "Desativado" };
@@ -42,6 +42,8 @@ export default function Mensagens() {
   return (
     <div className="space-y-5">
       <Title sub="Mensagens automáticas enviadas por WhatsApp às clientes" action={<div className="flex flex-wrap gap-2"><Btn kind="soft" onClick={novaAvaliacao}>Modelo: pedir avaliação</Btn><Btn onClick={nova}><Icon name="plus" className="h-4 w-4" />Nova mensagem</Btn></div>}>Mensagens</Title>
+      {info?.provedor && (!info.ultimaCron || Date.now() - info.ultimaCron > 15 * 60_000) && <p role="alert" className="rounded-2xl bg-red-100 px-4 py-3 text-sm font-semibold text-red-800">O agendador (cron-job.org) não chama o site há mais de 15 minutos{info.ultimaCron ? "" : " ou ainda não chamou"}. Os lembretes não serão enviados até ele voltar. Confira o job &quot;Lembretes Laura&quot; no cron-job.org.</p>}
+      {info?.provedor && info.ultimaCron && Date.now() - info.ultimaCron <= 15 * 60_000 && <p role="status" className="rounded-2xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">Agendador ativo: última verificação às {new Date(info.ultimaCron).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Fortaleza" })}.</p>}
       {info && !info.provedor && <p role="status" className="rounded-2xl bg-sand px-4 py-3 text-sm font-semibold text-cocoa">Envio ainda não ativado: falta conectar o WhatsApp (API da Meta). Você já pode ajustar os textos.</p>}
       <p className="text-xs text-cocoa/75">Com a API oficial da Meta, cada mensagem usa um <b>modelo aprovado</b>. Depois de editar um texto, cadastre um modelo novo na Meta com o texto mostrado em cada cartão e use o mesmo nome aqui. Variáveis: {VARIAVEIS.map((v) => `{${v.k}}`).join(" ")}.</p>
 

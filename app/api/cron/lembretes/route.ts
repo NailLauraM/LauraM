@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { configured } from "@/lib/server/db";
+import { configured, db } from "@/lib/server/db";
 import { rodarLembretes } from "@/lib/server/lembretes";
 
 export const maxDuration = 60;
@@ -12,6 +12,8 @@ export async function GET(req: Request) {
   const recebido = /^bearer\s+(.*?)\s*$/i.exec(req.headers.get("authorization") ?? "")?.[1] ?? "";
   const a = Buffer.from(recebido), b = Buffer.from(secret);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return new Response("não autorizado", { status: 401 });
+  // batimento: o painel avisa se o agendador externo parar de chamar esta rota
+  await db().from("records").upsert({ collection: "doc", id: "cron-lembretes", data: { id: "cron-lembretes", ultima: Date.now() } }, { onConflict: "collection,id" });
   try { return Response.json(await rodarLembretes(), { headers: { "Cache-Control": "no-store" } }); }
   catch (e) { console.error("lembretes", e); return new Response("erro", { status: 500 }); }
 }
