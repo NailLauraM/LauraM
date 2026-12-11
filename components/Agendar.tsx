@@ -18,6 +18,7 @@ import NailShape from "./NailShape";
 import SignupModal from "./SignupModal";
 import SuccessCheck from "./SuccessCheck";
 import ThemeToggle from "./ThemeToggle";
+import Footer from "./Footer";
 
 type PixInfo = { copiaECola?: string; qrBase64?: string; simulado?: boolean; indisponivel?: boolean; sinal: number; expira?: string; textoQr?: string; pixContingencia?: string };
 
@@ -193,6 +194,7 @@ export default function Agendar() {
         </header>
       )}
       <div className="relative mx-auto w-full max-w-2xl px-4 pt-5">{children}</div>
+      <Footer className="mt-6" />
     </main>
   );
 

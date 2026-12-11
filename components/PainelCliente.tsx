@@ -11,6 +11,7 @@ import UserMenu from "./UserMenu";
 import { WhatsAppIcon } from "./Icons";
 import CoresPreferidas from "./CoresPreferidas";
 import { lerCores } from "@/lib/cartela";
+import Footer from "./Footer";
 import { Btn, Card, Empty, Field, Icon, SelosGrid, inp } from "./admin/ui";
 
 const ABAS = [
@@ -68,6 +69,7 @@ export default function PainelCliente() {
         {aba === "fidelidade" && <Fidelidade phone={session.phone} />}
         {aba === "configuracoes" && <Configuracoes session={session} />}
       </main>
+      <Footer className="mx-auto max-w-3xl" />
     </div>
   );
 }
