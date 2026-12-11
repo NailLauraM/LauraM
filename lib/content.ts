@@ -2,6 +2,8 @@
 export const content = {
   name: "Laura M. Nail Designer",
   badge: "Nail Designer · Fortaleza",
+  // Endereço do studio (rodapé). "query" é o texto usado para abrir a rota no Maps/Waze.
+  address: { label: "Rua Professor José Silveira, 1634 - Passaré", query: "Rua Professor José Silveira, 1634, Passaré, Fortaleza - CE" },
   headline: "Seu momento de cuidado começa aqui.",
   subheadline:
     "Escolha seu horário, fale diretamente com a Laura ou acompanhe os trabalhos do Studio.",

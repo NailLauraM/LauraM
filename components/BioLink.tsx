@@ -9,6 +9,7 @@ import { ArrowIcon, CalendarIcon, ChevronsIcon, InstagramIcon, UserIcon, UserPlu
 import SignupModal from "./SignupModal";
 import LoginModal from "./LoginModal";
 import Carousel from "./Carousel";
+import Footer from "./Footer";
 import ThemeToggle from "./ThemeToggle";
 import UserMenu from "./UserMenu";
 import { SESSION_EVENT, type Session, getSession } from "@/lib/auth";
@@ -144,10 +145,8 @@ export default function BioLink() {
 
         <motion.div variants={item} className="min-w-0"><Carousel /></motion.div>
 
-        <motion.p variants={item} className="text-center text-xs text-cocoa/70 lg:text-left">
-          © 2026 Laura M. Nail Designer
-        </motion.p>
       </motion.div>
+      <Footer />
 
       <SignupModal open={signup} onClose={() => setSignup(false)} onLogin={() => { setSignup(false); setLogin(true); }} />
       <LoginModal open={login} onClose={() => setLogin(false)} onSignup={() => { setLogin(false); setSignup(true); }} />
