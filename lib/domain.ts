@@ -12,7 +12,7 @@ export const DIAS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
 export const addDays = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toLocaleDateString("sv-SE"); };
 export const dow = (iso: string) => new Date(iso + "T12:00:00").getDay();
 
-export type Servico = { id: string; nome: string; preco: number; /** valor promocional opcional (> 0 e < preco) */ promo?: number; duracao: number; fidelidade: boolean; ativo: boolean; foto?: string };
+export type Servico = { id: string; nome: string; preco: number; /** valor promocional opcional (> 0 e < preco) */ promo?: number; duracao: number; fidelidade: boolean; ativo: boolean; foto?: string; /** posição na lista (menor aparece primeiro); ausente = fim */ ordem?: number };
 export type Adicional = { id: string; nome: string; preco: number; duracao: number; foto?: string };
 export type Agendamento = {
   id: string; clienteNome: string; clienteWhats: string; servicoId: string; servicoNome: string; adicionais: string[];
@@ -43,6 +43,10 @@ export const defaultSettings: Settings = {
   linkAvaliacao: "",
   textoQr: "Envie o sinal de {valor} via Pix e encaminhe o comprovante para nosso WhatsApp.",
 };
+
+/** Serviços na ordem escolhida pela administradora (estável: sem `ordem` ficam no fim, na ordem de cadastro). */
+export const ordenarServicos = (l: Servico[]): Servico[] =>
+  l.map((s, i) => ({ s, i })).sort((a, b) => (a.s.ordem ?? Infinity) - (b.s.ordem ?? Infinity) || a.i - b.i).map((x) => x.s);
 
 export const defaultServicos: Servico[] = [
   { id: "sv1", nome: "Esmaltação em gel", preco: 80, duracao: 60, fidelidade: true, ativo: true },

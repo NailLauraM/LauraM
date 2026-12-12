@@ -8,7 +8,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { type Session, SESSION_EVENT, getSession } from "@/lib/auth";
 import { refreshData } from "@/lib/data";
 import {
-  type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings, DIAS, K, MESES, TODOS_HORARIOS, addDays, brl, precoFinal, temPromo, defaultAdicionais, defaultServicos, defaultSettings,
+  type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings, DIAS, K, MESES, TODOS_HORARIOS, addDays, brl, precoFinal, temPromo, ordenarServicos, defaultAdicionais, defaultServicos, defaultSettings,
   dow, fmtDate, slotsDoDia, todayISO, uid, useList, useSiteLinks, useStore,
 } from "@/lib/data";
 import { Btn, Icon, Sheet, inp } from "./admin/ui";
@@ -103,7 +103,7 @@ export default function Agendar() {
   const [copied, setCopied] = useState(false);
   const [qr, setQr] = useState("");
 
-  const ativos = servicos.filter((s) => s.ativo);
+  const ativos = ordenarServicos(servicos.filter((s) => s.ativo));
   const sv = servicos.find((s) => s.id === servicoId);
   const adsSel = adicionais.filter((a) => ads.includes(a.id));
   const dur = (sv?.duracao ?? 0) + adsSel.reduce((t, a) => t + a.duracao, 0);

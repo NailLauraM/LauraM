@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { type Adicional, type Agendamento, type Bloqueio, type Servico, DIAS, K, MESES, addDays, brl, precoFinal, temPromo, defaultAdicionais, defaultServicos, dow, fmtDate, num, slotsDoDia, todayISO, uid, useList } from "@/lib/data";
+import { type Adicional, type Agendamento, type Bloqueio, type Servico, DIAS, K, MESES, addDays, brl, precoFinal, temPromo, ordenarServicos, defaultAdicionais, defaultServicos, dow, fmtDate, num, slotsDoDia, todayISO, uid, useList } from "@/lib/data";
 import { onlyDigits } from "@/lib/auth";
 import { moneyToMask } from "@/lib/mask";
 import { useClients } from "./Clientes";
@@ -24,7 +24,7 @@ export default function Agenda() {
   const [err, setErr] = useState("");
 
   const blocked = (d: string) => bloqueios.find((b) => d >= b.inicio && d <= b.fim);
-  const ativos = servicos.filter((s) => s.ativo);
+  const ativos = ordenarServicos(servicos.filter((s) => s.ativo));
   const byDay = (d: string) => agenda.filter((a) => a.data === d && a.status !== "cancelado").sort((a, b) => a.hora.localeCompare(b.hora));
 
   const step = view === "dia" ? 1 : view === "semana" ? 7 : 30;
