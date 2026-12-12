@@ -1,6 +1,6 @@
 "use client";
-import { useState } from "react";
-import { type Adicional, type Servico, K, brl, precoFinal, temPromo, defaultAdicionais, defaultServicos, num, uid, useList } from "@/lib/data";
+import { useRef, useState } from "react";
+import { type Adicional, type Servico, K, brl, precoFinal, temPromo, defaultAdicionais, defaultServicos, num, ordenarServicos, uid, useList } from "@/lib/data";
 import { moneyToMask } from "@/lib/mask";
 import { uploadImage } from "@/lib/photos";
 import { Btn, Card, Empty, Field, Icon, Sheet, Title, inp, useConfirm, MoneyInput } from "./ui";
@@ -40,11 +40,49 @@ export default function Servicos() {
   const [ask, confirmNode] = useConfirm();
   const [sv, setSv] = useState<(Servico & { _p: string; _promo: string }) | null>(null);
   const [ad, setAd] = useState<(Adicional & { _p: string }) | null>(null);
+  // ordem em edição durante o arrasto (ids); null = usa a ordem salva
+  const [arrasto, setArrasto] = useState<{ id: string; ids: string[] } | null>(null);
+  const itens = useRef(new Map<string, HTMLLIElement>());
+  const salvos = ordenarServicos(servicos);
+  const lista = arrasto ? arrasto.ids.map((id) => salvos.find((s) => s.id === id)).filter((s): s is Servico => !!s) : salvos;
+
+  /** Grava a nova ordem (só os serviços cuja posição mudou são enviados ao servidor). */
+  const salvarOrdem = (ids: string[]) => setServicos((l) => l.map((x) => ({ ...x, ordem: ids.indexOf(x.id) })));
+  const mover = (id: string, delta: number) => {
+    const ids = salvos.map((s) => s.id); const i = ids.indexOf(id); const j = i + delta;
+    if (j < 0 || j >= ids.length) return;
+    ids.splice(j, 0, ...ids.splice(i, 1)); salvarOrdem(ids);
+  };
+  const iniciarArrasto = (e: React.PointerEvent, id: string) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    let ids = salvos.map((s) => s.id);
+    setArrasto({ id, ids });
+    const move = (ev: PointerEvent) => {
+      let alvo = ""; let best = Infinity;
+      for (const [k, el] of itens.current) {
+        const r = el.getBoundingClientRect();
+        const d = Math.hypot(Math.max(r.left - ev.clientX, 0, ev.clientX - r.right), Math.max(r.top - ev.clientY, 0, ev.clientY - r.bottom));
+        const c = Math.hypot(ev.clientX - (r.left + r.right) / 2, ev.clientY - (r.top + r.bottom) / 2);
+        if (d + c / 1000 < best) { best = d + c / 1000; alvo = k; }
+      }
+      const i = ids.indexOf(id); const j = ids.indexOf(alvo);
+      if (!alvo || i === j) return;
+      ids = ids.slice(); ids.splice(j, 0, ...ids.splice(i, 1)); setArrasto({ id, ids });
+    };
+    const fim = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", fim); window.removeEventListener("pointercancel", fim);
+      setArrasto(null);
+      if (ev.type === "pointerup" && ids.join() !== salvos.map((s) => s.id).join()) salvarOrdem(ids);
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", fim); window.addEventListener("pointercancel", fim);
+  };
 
   const saveSv = () => {
     if (!sv || !sv.nome.trim()) return;
     const { _p, _promo, ...s } = sv; const preco = num(_p); const pr = num(_promo); const item: Servico = { ...s, preco, promo: pr > 0 && pr < preco ? pr : undefined };
-    setServicos((l) => (l.some((x) => x.id === item.id) ? l.map((x) => (x.id === item.id ? item : x)) : [...l, item]));
+    // serviço novo entra no fim da lista
+    setServicos((l) => (l.some((x) => x.id === item.id) ? l.map((x) => (x.id === item.id ? item : x)) : [...l, { ...item, ordem: Math.max(-1, ...l.map((x) => x.ordem ?? -1), l.length - 1) + 1 }]));
     setSv(null);
   };
   const saveAd = () => {
@@ -57,12 +95,17 @@ export default function Servicos() {
   return (
     <div className="space-y-8">
       <section>
-        <Title sub="Serviços oferecidos no agendamento" action={<Btn onClick={() => setSv({ id: uid(), nome: "", preco: 0, duracao: 60, fidelidade: false, ativo: true, _p: "", _promo: "" })}><Icon name="plus" className="h-4 w-4" />Novo serviço</Btn>}>Serviços</Title>
+        <Title sub="Arraste pela alça para escolher a ordem em que aparecem para a cliente" action={<Btn onClick={() => setSv({ id: uid(), nome: "", preco: 0, duracao: 60, fidelidade: false, ativo: true, _p: "", _promo: "" })}><Icon name="plus" className="h-4 w-4" />Novo serviço</Btn>}>Serviços</Title>
         {servicos.length === 0 ? <Empty>Nenhum serviço cadastrado.</Empty> : (
           <ul className="grid gap-3 sm:grid-cols-2">
-            {servicos.map((s) => (
-              <li key={s.id}><Card className={s.ativo ? "" : "opacity-60"}>
+            {lista.map((s) => (
+              <li key={s.id} ref={(el) => { if (el) itens.current.set(s.id, el); else itens.current.delete(s.id); }} className={arrasto?.id === s.id ? "relative z-10 scale-[1.02] opacity-90 shadow-xl" : ""}><Card className={s.ativo ? "" : "opacity-60"}>
                 <div className="flex items-start justify-between gap-3">
+                  <button type="button" aria-label={`Arrastar para reordenar "${s.nome}" (ou use as setas do teclado)`} title="Arraste para reordenar"
+                    onPointerDown={(e) => iniciarArrasto(e, s.id)}
+                    onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); mover(s.id, e.key === "ArrowUp" ? -1 : 1); } }}
+                    style={{ touchAction: "none" }}
+                    className="-ml-1 grid h-11 w-8 shrink-0 cursor-grab select-none place-items-center rounded-lg text-xl leading-none text-cocoa/60 active:cursor-grabbing focus-visible:outline-2">⠿</button>
                   {s.foto && /* eslint-disable-next-line @next/next/no-img-element */ <img src={s.foto} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />}
                   <div className="min-w-0 flex-1"><p className="truncate font-bold text-cocoa">{s.nome}</p>
                     <p className="text-sm text-cocoa/80">{temPromo(s) ? <><s className="text-cocoa/60">{brl(s.preco)}</s> <b>{brl(precoFinal(s))}</b></> : brl(s.preco)} · {s.duracao} min</p>
