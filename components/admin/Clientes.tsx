@@ -37,7 +37,7 @@ export default function Clientes() {
       <Title sub={`${clients.length} cliente(s) cadastrada(s)`} action={<Btn onClick={() => setNovo(true)}><Icon name="plus" className="h-4 w-4" />Cadastrar cliente</Btn>}>Clientes</Title>
       <input className={`${inp} mb-4`} placeholder="Buscar por nome, WhatsApp ou e-mail" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar cliente" />
       {list.length === 0 ? <Empty>{clients.length ? "Nenhuma cliente encontrada." : "Nenhuma cliente cadastrada ainda. Use \"Cadastrar cliente\" para incluir uma."}</Empty> : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {list.map((c) => (
             <li key={c.whatsapp}><button onClick={() => setSel(c)} className="w-full text-left"><Card className="transition hover:ring-cocoa/20">
               <p className="truncate font-bold text-cocoa">{c.nome}{c.perfil === "admin" && <span className="ml-2 rounded-full bg-beige/80 px-2 py-0.5 align-middle text-[10px] font-bold uppercase text-cocoa">ADM</span>}</p>
@@ -61,7 +61,7 @@ export default function Clientes() {
           </dl>
           <h3 className="pt-2 text-sm font-bold text-cocoa">Anamnese</h3>
           {Object.keys(an).filter((k) => an[k]).length === 0 ? <p className="text-sm text-cocoa/75">Não preenchida.</p> : (
-            <ul className="grid gap-1.5">
+            <ul className="grid grid-cols-1 gap-1.5">
               {Object.entries(an).filter(([, v]) => v).map(([k, v]) => (
                 <li key={k} className="flex items-center justify-between gap-3 rounded-xl bg-sand/70 px-3 py-2 text-sm"><span className="min-w-0 text-cocoa">{ANAMNESE[k] ?? k}</span>
                   <span className={`shrink-0 rounded-full px-3 py-0.5 text-xs font-bold ${v === "sim" ? "badge-sim" : "badge-nao"}`}>{v === "sim" ? "Sim" : "Não"}</span></li>

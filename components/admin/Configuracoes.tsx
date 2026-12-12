@@ -57,7 +57,7 @@ export default function Configuracoes() {
 
       <section>
         <h2 className="mb-3 text-lg font-bold text-cocoa">Imagens da tela inicial</h2>
-        <ul className="grid gap-3 sm:grid-cols-2">{slots.map(({ key, label, hint }) => (
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{slots.map(({ key, label, hint }) => (
           <li key={key} className="flex min-w-0 gap-3 rounded-3xl bg-white/70 p-3 shadow-sm">
             <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-2xl bg-beige"><Image src={photos[key]} alt={label} fill sizes="80px" unoptimized className="object-cover" /></div>
             <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-cocoa">{label}</p><p className="text-xs text-cocoa/75">{hint}</p>

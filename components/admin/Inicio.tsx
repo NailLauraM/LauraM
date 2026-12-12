@@ -34,7 +34,7 @@ export default function Inicio({ go }: { go: (t: string) => void }) {
         <Stat label="Agendamentos" value={String(doMes.length)} sub="No mês" />
         <Stat label="Lucro do mês" value={brl(fat - cust)} sub={`Custos: ${brl(cust)}`} />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section><h2 className="mb-2 text-base font-bold text-cocoa">Agenda de hoje</h2>
           {agHoje.length === 0 ? <Empty>Nenhum atendimento hoje.</Empty> : (
             <ul className="space-y-2">{agHoje.map((a) => (

@@ -97,23 +97,23 @@ export default function Servicos() {
       <section>
         <Title sub="Arraste pela alça para escolher a ordem em que aparecem para a cliente" action={<Btn onClick={() => setSv({ id: uid(), nome: "", preco: 0, duracao: 60, fidelidade: false, ativo: true, _p: "", _promo: "" })}><Icon name="plus" className="h-4 w-4" />Novo serviço</Btn>}>Serviços</Title>
         {servicos.length === 0 ? <Empty>Nenhum serviço cadastrado.</Empty> : (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {lista.map((s) => (
               <li key={s.id} ref={(el) => { if (el) itens.current.set(s.id, el); else itens.current.delete(s.id); }} className={arrasto?.id === s.id ? "relative z-10 scale-[1.02] opacity-90 shadow-xl" : ""}><Card className={s.ativo ? "" : "opacity-60"}>
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
                   <button type="button" aria-label={`Arrastar para reordenar "${s.nome}" (ou use as setas do teclado)`} title="Arraste para reordenar"
                     onPointerDown={(e) => iniciarArrasto(e, s.id)}
                     onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); mover(s.id, e.key === "ArrowUp" ? -1 : 1); } }}
                     style={{ touchAction: "none" }}
                     className="-ml-1 grid h-11 w-8 shrink-0 cursor-grab select-none place-items-center rounded-lg text-xl leading-none text-cocoa/60 active:cursor-grabbing focus-visible:outline-2">⠿</button>
                   {s.foto && /* eslint-disable-next-line @next/next/no-img-element */ <img src={s.foto} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />}
-                  <div className="min-w-0 flex-1"><p className="truncate font-bold text-cocoa">{s.nome}</p>
+                  <div className="min-w-0 flex-1 basis-32"><p className="break-words font-bold leading-snug text-cocoa">{s.nome}</p>
                     <p className="text-sm text-cocoa/80">{temPromo(s) ? <><s className="text-cocoa/60">{brl(s.preco)}</s> <b>{brl(precoFinal(s))}</b></> : brl(s.preco)} · {s.duracao} min</p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
                       {s.fidelidade && <span className="rounded-full bg-beige/70 px-2.5 py-1 text-cocoa">Cartão fidelidade</span>}
                       {!s.ativo && <span className="rounded-full bg-sand px-2.5 py-1 text-cocoa/85">Inativo</span>}
                     </div></div>
-                  <div className="flex shrink-0 gap-1.5">
+                  <div className="ml-auto flex shrink-0 gap-1.5">
                     <Btn kind="soft" onClick={() => setSv({ ...s, _p: moneyToMask(s.preco), _promo: s.promo ? moneyToMask(s.promo) : "" })}>Editar</Btn>
                     <Btn kind="danger" onClick={() => ask({ title: `Excluir o serviço "${s.nome}"?`, onYes: () => setServicos((l) => l.filter((x) => x.id !== s.id)) })}><Icon name="trash" className="h-4 w-4" /></Btn>
                   </div></div>
@@ -126,12 +126,12 @@ export default function Servicos() {
       <section>
         <Title sub="Itens extras somados ao valor e à duração" action={<Btn onClick={() => setAd({ id: uid(), nome: "", preco: 0, duracao: 15, _p: "" })}><Icon name="plus" className="h-4 w-4" />Novo adicional</Btn>}>Adicionais</Title>
         {adicionais.length === 0 ? <Empty>Nenhum adicional cadastrado.</Empty> : (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {adicionais.map((a) => (
-              <li key={a.id}><Card><div className="flex items-center justify-between gap-3">
+              <li key={a.id}><Card><div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {a.foto && /* eslint-disable-next-line @next/next/no-img-element */ <img src={a.foto} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />}
-                <div className="min-w-0 flex-1"><p className="truncate font-bold text-cocoa">{a.nome}</p><p className="text-sm text-cocoa/80">+ {brl(a.preco)} · {a.duracao} min</p></div>
-                <div className="flex shrink-0 gap-1.5">
+                <div className="min-w-0 flex-1 basis-32"><p className="break-words font-bold leading-snug text-cocoa">{a.nome}</p><p className="text-sm text-cocoa/80">+ {brl(a.preco)} · {a.duracao} min</p></div>
+                <div className="ml-auto flex shrink-0 gap-1.5">
                   <Btn kind="soft" onClick={() => setAd({ ...a, _p: moneyToMask(a.preco) })}>Editar</Btn>
                   <Btn kind="danger" onClick={() => ask({ title: `Excluir o adicional "${a.nome}"?`, onYes: () => setAdicionais((l) => l.filter((x) => x.id !== a.id)) })}><Icon name="trash" className="h-4 w-4" /></Btn>
                 </div></div></Card></li>
