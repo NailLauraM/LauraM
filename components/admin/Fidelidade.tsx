@@ -48,7 +48,7 @@ export default function Fidelidade() {
       {clients.length === 0 ? <Empty>Cada cliente cadastrada recebe um cartão fidelidade automaticamente.</Empty> : (<>
         <div className="mb-3 flex flex-wrap gap-2">{aba("todos", `Todos (${cartoes.length})`)}{aba("completos", `Completos (${completos})`)}</div>
         {lista.length === 0 ? <Empty>Nenhum cartão completo ainda.</Empty> : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{visiveis.map(({ c, n }) => { const completo = n >= meta;
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{visiveis.map(({ c, n }) => { const completo = n >= meta;
           return (<li key={c.whatsapp}><Card className={completo ? "!bg-beige !ring-2 !ring-cocoa/40" : ""}><div className="flex items-center justify-between gap-2"><p className="min-w-0 truncate font-bold text-cocoa">{c.nome}</p><span className="shrink-0 text-xs font-bold text-cocoa/85">{n}/{meta}</span></div>
             <div className={busy === c.id ? "pointer-events-none opacity-60" : ""}>
               <SelosGrid meta={meta} n={n} size="sm" onPick={(i) => definir(c.id, i < n ? i : i + 1)} />

@@ -66,7 +66,7 @@ export default function Mensagens() {
               <button aria-label={`Remover ${m.nome}`} onClick={() => ask({ title: "Remover esta mensagem?", text: "Ela deixa de ser enviada. O histórico de envios continua guardado.", label: "Sim, remover", onYes: () => setLista(lista.filter((x) => x.id !== m.id)) })} className="grid h-10 w-10 place-items-center rounded-full bg-sand text-rose-800"><Icon name="trash" className="h-4 w-4" /></button>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Quando enviar">
                 <select className={inp} value={m.gatilho} onChange={(e) => edit(m.id, { gatilho: e.target.value as Mensagem["gatilho"], minutosAntes: e.target.value === "pagamento" ? 0 : m.minutosAntes || (e.target.value === "depois" ? 120 : 60) })}>
                   <option value="pagamento">Pagamento confirmado</option>
