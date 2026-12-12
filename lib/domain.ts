@@ -1,5 +1,8 @@
 export const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
 export const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+/** Preço efetivamente cobrado: promocional (se válido) ou o normal. */
+export const precoFinal = (s: { preco: number; promo?: number }) => (s.promo && s.promo > 0 && s.promo < s.preco ? s.promo : s.preco);
+export const temPromo = (s: { preco: number; promo?: number }) => precoFinal(s) < s.preco;
 export const num = (v: string) => { const n = parseFloat(String(v).replace(/\./g, "").replace(",", ".")); return isNaN(n) ? 0 : n; };
 export const todayISO = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Fortaleza" });
 export const monthISO = (d = todayISO()) => d.slice(0, 7);
@@ -9,7 +12,7 @@ export const DIAS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
 export const addDays = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toLocaleDateString("sv-SE"); };
 export const dow = (iso: string) => new Date(iso + "T12:00:00").getDay();
 
-export type Servico = { id: string; nome: string; preco: number; duracao: number; fidelidade: boolean; ativo: boolean; foto?: string };
+export type Servico = { id: string; nome: string; preco: number; /** valor promocional opcional (> 0 e < preco) */ promo?: number; duracao: number; fidelidade: boolean; ativo: boolean; foto?: string };
 export type Adicional = { id: string; nome: string; preco: number; duracao: number; foto?: string };
 export type Agendamento = {
   id: string; clienteNome: string; clienteWhats: string; servicoId: string; servicoNome: string; adicionais: string[];

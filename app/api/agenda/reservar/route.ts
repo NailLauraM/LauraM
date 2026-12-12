@@ -1,7 +1,7 @@
 import { err, json, onlyDigits, sessaoAtual, sameOrigin } from "@/lib/server/auth";
 import { configured, db } from "@/lib/server/db";
 import { expirarReservas, listar, type Rec } from "@/lib/server/records";
-import { defaultSettings, slotsDoDia, type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings } from "@/lib/domain";
+import { defaultSettings, precoFinal, slotsDoDia, type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings } from "@/lib/domain";
 
 const FORMATOS = ["Quadrada", "Almond", "Stiletto"];
 const TAMANHOS = ["Decidir no atendimento", "Curto", "Médio", "Longo", "Extra longo"];
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   const data = String(b.data ?? ""), hora = String(b.hora ?? "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !/^\d{2}:\d{2}$/.test(hora)) return err("Data ou horário inválidos.");
   const duracao = sv.duracao + ads.reduce((t, a) => t + a.duracao, 0);
-  const valor = sv.preco + ads.reduce((t, a) => t + a.preco, 0);
+  const valor = precoFinal(sv) + ads.reduce((t, a) => t + a.preco, 0);
   if (!slotsDoDia(data, duracao, agenda as unknown as Agendamento[], bloqueios as unknown as Bloqueio[]).includes(hora)) return err("Esse horário não está mais disponível. Escolha outro.", 409);
 
   const settings = { ...defaultSettings, ...((docs.find((d) => d.id === "settings")?.v as Partial<Settings>) ?? {}) };

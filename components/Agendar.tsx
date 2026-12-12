@@ -8,7 +8,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { type Session, SESSION_EVENT, getSession } from "@/lib/auth";
 import { refreshData } from "@/lib/data";
 import {
-  type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings, DIAS, K, MESES, TODOS_HORARIOS, addDays, brl, defaultAdicionais, defaultServicos, defaultSettings,
+  type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings, DIAS, K, MESES, TODOS_HORARIOS, addDays, brl, precoFinal, temPromo, defaultAdicionais, defaultServicos, defaultSettings,
   dow, fmtDate, slotsDoDia, todayISO, uid, useList, useSiteLinks, useStore,
 } from "@/lib/data";
 import { Btn, Icon, Sheet, inp } from "./admin/ui";
@@ -107,7 +107,7 @@ export default function Agendar() {
   const sv = servicos.find((s) => s.id === servicoId);
   const adsSel = adicionais.filter((a) => ads.includes(a.id));
   const dur = (sv?.duracao ?? 0) + adsSel.reduce((t, a) => t + a.duracao, 0);
-  const total = (sv?.preco ?? 0) + adsSel.reduce((t, a) => t + a.preco, 0);
+  const total = (sv ? precoFinal(sv) : 0) + adsSel.reduce((t, a) => t + a.preco, 0);
   const validade = Math.max(30, settings.validadeMin);
   const sinalDe = (v: number) => Math.round((settings.sinalTipo === "percentual" ? v * settings.sinalValor : Math.min(settings.sinalValor, v) * 100)) / 100;
 
@@ -291,7 +291,8 @@ export default function Agendar() {
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 {s.foto && /* eslint-disable-next-line @next/next/no-img-element */ <img src={s.foto} alt={s.nome} loading="lazy" className="h-20 w-20 shrink-0 rounded-2xl object-cover" />}
-                <div className="min-w-0"><p className="font-bold text-cocoa">{s.nome}</p><p className="text-sm text-cocoa/80">{s.duracao} min · {brl(s.preco)}</p></div></div>
+                <div className="min-w-0"><p className="font-bold text-cocoa">{s.nome}</p><p className="text-sm text-cocoa/80">{s.duracao} min{temPromo(s) ? "" : ` · ${brl(s.preco)}`}</p>
+                  {temPromo(s) && <><p className="text-sm text-cocoa/60 line-through">{brl(s.preco)}</p><p className="text-base font-extrabold text-cocoa">{brl(precoFinal(s))}</p></>}</div></div>
               <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${sel ? "border-cocoa bg-cocoa text-white" : "border-cocoa/40"}`}>{sel && <Icon name="check" className="h-3.5 w-3.5" />}</span>
             </div>
             {adicionais.length > 0 && (

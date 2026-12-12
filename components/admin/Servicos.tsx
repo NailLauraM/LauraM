@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { type Adicional, type Servico, K, brl, defaultAdicionais, defaultServicos, num, uid, useList } from "@/lib/data";
+import { type Adicional, type Servico, K, brl, precoFinal, temPromo, defaultAdicionais, defaultServicos, num, uid, useList } from "@/lib/data";
 import { moneyToMask } from "@/lib/mask";
 import { uploadImage } from "@/lib/photos";
 import { Btn, Card, Empty, Field, Icon, Sheet, Title, inp, useConfirm, MoneyInput } from "./ui";
@@ -38,12 +38,12 @@ export default function Servicos() {
   const [servicos, setServicos] = useList<Servico>(K.servicos, defaultServicos);
   const [adicionais, setAdicionais] = useList<Adicional>(K.adicionais, defaultAdicionais);
   const [ask, confirmNode] = useConfirm();
-  const [sv, setSv] = useState<(Servico & { _p: string }) | null>(null);
+  const [sv, setSv] = useState<(Servico & { _p: string; _promo: string }) | null>(null);
   const [ad, setAd] = useState<(Adicional & { _p: string }) | null>(null);
 
   const saveSv = () => {
     if (!sv || !sv.nome.trim()) return;
-    const { _p, ...s } = sv; const item = { ...s, preco: num(_p) };
+    const { _p, _promo, ...s } = sv; const preco = num(_p); const pr = num(_promo); const item: Servico = { ...s, preco, promo: pr > 0 && pr < preco ? pr : undefined };
     setServicos((l) => (l.some((x) => x.id === item.id) ? l.map((x) => (x.id === item.id ? item : x)) : [...l, item]));
     setSv(null);
   };
@@ -57,7 +57,7 @@ export default function Servicos() {
   return (
     <div className="space-y-8">
       <section>
-        <Title sub="Serviços oferecidos no agendamento" action={<Btn onClick={() => setSv({ id: uid(), nome: "", preco: 0, duracao: 60, fidelidade: false, ativo: true, _p: "" })}><Icon name="plus" className="h-4 w-4" />Novo serviço</Btn>}>Serviços</Title>
+        <Title sub="Serviços oferecidos no agendamento" action={<Btn onClick={() => setSv({ id: uid(), nome: "", preco: 0, duracao: 60, fidelidade: false, ativo: true, _p: "", _promo: "" })}><Icon name="plus" className="h-4 w-4" />Novo serviço</Btn>}>Serviços</Title>
         {servicos.length === 0 ? <Empty>Nenhum serviço cadastrado.</Empty> : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {servicos.map((s) => (
@@ -65,13 +65,13 @@ export default function Servicos() {
                 <div className="flex items-start justify-between gap-3">
                   {s.foto && /* eslint-disable-next-line @next/next/no-img-element */ <img src={s.foto} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />}
                   <div className="min-w-0 flex-1"><p className="truncate font-bold text-cocoa">{s.nome}</p>
-                    <p className="text-sm text-cocoa/80">{brl(s.preco)} · {s.duracao} min</p>
+                    <p className="text-sm text-cocoa/80">{temPromo(s) ? <><s className="text-cocoa/60">{brl(s.preco)}</s> <b>{brl(precoFinal(s))}</b></> : brl(s.preco)} · {s.duracao} min</p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
                       {s.fidelidade && <span className="rounded-full bg-beige/70 px-2.5 py-1 text-cocoa">Cartão fidelidade</span>}
                       {!s.ativo && <span className="rounded-full bg-sand px-2.5 py-1 text-cocoa/85">Inativo</span>}
                     </div></div>
                   <div className="flex shrink-0 gap-1.5">
-                    <Btn kind="soft" onClick={() => setSv({ ...s, _p: moneyToMask(s.preco) })}>Editar</Btn>
+                    <Btn kind="soft" onClick={() => setSv({ ...s, _p: moneyToMask(s.preco), _promo: s.promo ? moneyToMask(s.promo) : "" })}>Editar</Btn>
                     <Btn kind="danger" onClick={() => ask({ title: `Excluir o serviço "${s.nome}"?`, onYes: () => setServicos((l) => l.filter((x) => x.id !== s.id)) })}><Icon name="trash" className="h-4 w-4" /></Btn>
                   </div></div>
               </Card></li>
@@ -105,6 +105,7 @@ export default function Servicos() {
             <Field label="Valor (R$)"><MoneyInput value={sv._p} onChange={(v) => setSv({ ...sv, _p: v })} /></Field>
             <Field label="Duração (min)"><input className={inp} inputMode="numeric" value={sv.duracao} onChange={(e) => setSv({ ...sv, duracao: Math.max(0, parseInt(e.target.value) || 0) })} /></Field>
           </div>
+          <Field label="Valor promocional (R$)" hint="Opcional. Deve ser menor que o valor; a cliente vê o valor original riscado e este embaixo."><MoneyInput value={sv._promo} onChange={(v) => setSv({ ...sv, _promo: v })} /></Field>
           <label className="flex items-center gap-2.5 rounded-2xl bg-sand/70 p-3 text-sm font-semibold text-cocoa">
             <input type="checkbox" className="h-5 w-5 accent-[#4a321e]" checked={sv.fidelidade} onChange={(e) => setSv({ ...sv, fidelidade: e.target.checked })} />Enquadra no cartão fidelidade?
           </label>
