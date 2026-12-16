@@ -5,7 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { AnimatePresence, motion } from "framer-motion";
-import { type Session, SESSION_EVENT, getSession } from "@/lib/auth";
+import { type Session, SESSION_EVENT, getSession, setSession } from "@/lib/auth";
+import { maskPhone } from "@/lib/mask";
 import { refreshData } from "@/lib/data";
 import {
   type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings, DIAS, K, MESES, TODOS_HORARIOS, addDays, brl, precoFinal, temPromo, ordenarServicos, defaultAdicionais, defaultServicos, defaultSettings,
@@ -15,7 +16,6 @@ import { Btn, Icon, Sheet, inp } from "./admin/ui";
 import { InstagramIcon, WhatsAppIcon } from "./Icons";
 import LoginModal from "./LoginModal";
 import NailShape from "./NailShape";
-import SignupModal from "./SignupModal";
 import SuccessCheck from "./SuccessCheck";
 import ThemeToggle from "./ThemeToggle";
 import Footer from "./Footer";
@@ -96,8 +96,9 @@ export default function Agendar() {
   const [busy, setBusy] = useState(false);
   const [adOpen, setAdOpen] = useState(false);
   const [calOpen, setCalOpen] = useState(false);
-  const [signup, setSignup] = useState(false);
   const [login, setLogin] = useState(false);
+  const [nome, setNome] = useState("");
+  const [celular, setCelular] = useState("");
   const [err, setErr] = useState("");
   const [now, setNow] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -143,16 +144,21 @@ export default function Agendar() {
 
   async function confirmar() {
     if (!sv || !data || !hora || busy) return;
+    if (!session) {
+      if (nome.trim().length < 2) { setErr("Informe seu nome."); return; }
+      if (celular.replace(/\D/g, "").length < 10) { setErr("Informe seu celular com DDD."); return; }
+    }
     setBusy(true); setErr("");
     try {
       const r = await fetch("/api/agenda/reservar", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
-        body: JSON.stringify({ servicoId: sv.id, adicionais: ads, data, hora, formato, tamanho, obs: obs.trim() }) });
+        body: JSON.stringify({ servicoId: sv.id, adicionais: ads, data, hora, formato, tamanho, obs: obs.trim(), ...(session ? {} : { nome: nome.trim(), celular }) }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         setErr(j.erro ?? "Não foi possível reservar. Tente novamente.");
         if (r.status === 409) { setHora(""); void refreshData("agenda"); go(1); }
         return;
       }
+      if (j.session) setSession(j.session as Session);
       setAppt(j.agendamento as Agendamento);
       const p = await fetch("/api/pix/criar", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ id: j.agendamento.id }) });
       const pj = await p.json().catch(() => ({}));
@@ -187,10 +193,10 @@ export default function Agendar() {
           <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-2.5">
             <Link href="/" aria-label="Voltar ao início do site" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-cocoa text-white shadow-md"><Icon name="home" /></Link>
             <div className="min-w-0 text-center"><p className="truncate text-base font-extrabold text-cocoa">Agendar atendimento</p>
-              {phase === "wizard" && session && <p className="text-xs font-semibold text-cocoa/70">Passo {step + 1} de {STEPS.length} · {STEPS[step]}</p>}</div>
+              {phase === "wizard" && <p className="text-xs font-semibold text-cocoa/70">Passo {step + 1} de {STEPS.length} · {STEPS[step]}</p>}</div>
             <ThemeToggle compact />
           </div>
-          {phase === "wizard" && session && <div className="mx-auto h-1 max-w-2xl overflow-hidden rounded-full bg-cocoa/10"><motion.div className="h-full rounded-full bg-cocoa" animate={{ width: `${((step + 1) / STEPS.length) * 100}%` }} transition={{ duration: 0.5, ease: "easeOut" }} /></div>}
+          {phase === "wizard" && <div className="mx-auto h-1 max-w-2xl overflow-hidden rounded-full bg-cocoa/10"><motion.div className="h-full rounded-full bg-cocoa" animate={{ width: `${((step + 1) / STEPS.length) * 100}%` }} transition={{ duration: 0.5, ease: "easeOut" }} /></div>}
         </header>
       )}
       <div className="relative mx-auto w-full max-w-2xl px-4 pt-5">{children}</div>
@@ -199,25 +205,6 @@ export default function Agendar() {
   );
 
   if (session === undefined) return null;
-
-  // ---- precisa de cadastro ----
-  if (!session) {
-    return (
-      <>
-        {shell(
-          <div className={`${card} mt-6 p-6 text-center`}>
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-cocoa text-white"><Icon name="users" className="h-7 w-7" /></span>
-            <h1 className="mt-4 text-2xl font-extrabold text-cocoa">Para agendar, faça seu cadastro</h1>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-cocoa/80">É rápido e deixa seus próximos agendamentos ainda mais ágeis. Ao concluir, você volta direto para o agendamento.</p>
-            <Btn className="mt-5 !h-12 w-full" onClick={() => setSignup(true)}>Cadastrar-se</Btn>
-            <button onClick={() => setLogin(true)} className="mt-3 text-sm font-semibold text-cocoa underline underline-offset-4">Já tenho cadastro</button>
-          </div>
-        )}
-        <SignupModal open={signup} onClose={() => setSignup(false)} onLogin={() => { setSignup(false); setLogin(true); }} />
-        <LoginModal open={login} onClose={() => setLogin(false)} onSignup={() => { setLogin(false); setSignup(true); }} />
-      </>
-    );
-  }
 
   // ---- pagamento ----
   if (phase === "pay" && appt) {
@@ -352,6 +339,21 @@ export default function Agendar() {
     <div key="s4" className="space-y-4">
       <h1 className="text-xl font-extrabold text-cocoa">Observações</h1>
       <textarea className={inp} rows={4} maxLength={500} placeholder="Conte o que for importante: cores, referências, alergias, ocasião..." value={obs} onChange={(e) => setObs(e.target.value)} aria-label="Observações" />
+      {session ? (
+        <p className="text-sm text-cocoa/80">Agendando como <b>{session.name}</b>.</p>
+      ) : (
+        <div className={`${card} space-y-3 p-4`}>
+          <p className="text-[15px] font-extrabold text-cocoa">Seus dados</p>
+          <label className="block text-[13px] font-semibold text-cocoa">Nome
+            <input className={`${inp} mt-1.5 font-normal`} value={nome} maxLength={120} autoComplete="name" placeholder="Seu nome" onChange={(e) => setNome(e.target.value)} />
+          </label>
+          <label className="block text-[13px] font-semibold text-cocoa">Celular (WhatsApp)
+            <input className={`${inp} mt-1.5 font-normal`} value={celular} inputMode="tel" autoComplete="tel" placeholder="(85) 99999-9999" onChange={(e) => setCelular(maskPhone(e.target.value))} />
+          </label>
+          <p className="text-xs text-cocoa/70">Não precisa de cadastro. Os demais dados (e-mail, aniversário etc.) você preenche depois, quando quiser, no seu perfil.</p>
+          <button type="button" onClick={() => setLogin(true)} className="text-sm font-semibold text-cocoa underline underline-offset-4">Já tenho cadastro, entrar</button>
+        </div>
+      )}
       <div className={`${card} space-y-1.5 p-4 text-sm text-cocoa`}>
         <p className="text-xs font-bold uppercase tracking-wider text-cocoa/70">Resumo</p>
         <p><b>{sv?.nome}</b>{adsSel.length ? ` + ${adsSel.map((a) => a.nome).join(", ")}` : ""}</p>
@@ -388,6 +390,8 @@ export default function Agendar() {
           )}
         </div>
       </div>
+
+      <LoginModal open={login} onClose={() => setLogin(false)} onSignup={() => setLogin(false)} />
 
       <Sheet open={adOpen} onClose={() => setAdOpen(false)} title="Adicionais" footer={<Btn className="flex-1" onClick={() => setAdOpen(false)}>Confirmar{ads.length ? ` (${ads.length})` : ""}</Btn>}>
         <p className="text-sm text-cocoa/80">Marque o que deseja somar ao seu serviço.</p>

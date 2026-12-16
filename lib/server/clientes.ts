@@ -11,10 +11,11 @@ export function validarCliente(raw: Record<string, unknown>): { ok: true; data: 
   const whatsapp = onlyDigits(String(raw.whatsapp ?? ""));
   const email = str(raw.email, 160).toLowerCase();
   const nascimento = str(raw.nascimento, 10);
-  if (nome.length < 3) return { ok: false, erro: "Informe o nome completo." };
+  if (nome.length < 2) return { ok: false, erro: "Informe o nome completo." };
   if (whatsapp.length < 10 || whatsapp.length > 13) return { ok: false, erro: "Informe um WhatsApp válido com DDD." };
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return { ok: false, erro: "Informe um e-mail válido." };
-  if (!isoDate(nascimento) || nascimento < "1900-01-01" || nascimento > new Date().toISOString().slice(0, 10)) return { ok: false, erro: "Informe uma data de nascimento válida." };
+  // e-mail e nascimento são opcionais (cliente que agenda só com nome e celular preenche depois); se vierem, precisam ser válidos
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return { ok: false, erro: "Informe um e-mail válido." };
+  if (nascimento && (!isoDate(nascimento) || nascimento < "1900-01-01" || nascimento > new Date().toISOString().slice(0, 10))) return { ok: false, erro: "Informe uma data de nascimento válida." };
   // Campos opcionais: copiados com limite de tamanho; nada de campos de controle vindos do navegador.
   // perfil/foto/id/criadoPor são controlados só pelo servidor (nunca aceitos do formulário).
   const rest: Record<string, unknown> = { ...raw };
