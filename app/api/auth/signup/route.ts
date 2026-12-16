@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const phone = onlyDigits(String(v.data.whatsapp));
   const id = crypto.randomUUID();
   const data = { ...v.data, id, criadoEm: new Date().toISOString(), criadoPor: "cliente" };
-  const { error } = await db().from("records").insert({ collection: "clientes", id, data, secret: await senhaDoCliente(String(v.data.nascimento)) });
+  const { error } = await db().from("records").insert({ collection: "clientes", id, data, secret: v.data.nascimento ? await senhaDoCliente(String(v.data.nascimento)) : null });
   await recordFailure([ip]); // conta cada cadastro por IP (limite simples contra abuso)
   if (error) return campoDuplicado(error) ? err(MSG_DUPLICADO[campoDuplicado(error)!], 409) : err("Não foi possível salvar o cadastro.", 500);
   const name = String(v.data.nome).split(" ")[0];
