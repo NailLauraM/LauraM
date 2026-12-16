@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "./PasswordInput";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CloseIcon, UserIcon } from "./Icons";
@@ -75,7 +76,7 @@ export default function LoginModal({ open, onClose, onSignup }: { open: boolean;
               <input value={id} onChange={(e) => setId(/^[\d(]/.test(e.target.value) ? maskPhone(e.target.value) : e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="(85) 99999-9999 ou usuário" className={`${input} mt-1.5 font-normal`} />
             </label>
             <label className="mt-3 block text-[13px] font-semibold text-cocoa">Senha
-              <input value={pw} onChange={(e) => setPw(e.target.value)} type="password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" placeholder="Sua senha ou data de nascimento" className={`${input} mt-1.5 font-normal`} />
+              <PasswordInput wrapperClassName="mt-1.5" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" placeholder="Sua senha ou data de nascimento" className={`${input} font-normal`} />
             </label>
             {msg && <p role="alert" className="mt-2 text-xs font-medium text-rose-700">{msg}</p>}
             <button type="button" onClick={() => submit()} disabled={busy || !id || !pw} className="mt-4 h-12 w-full rounded-full bg-cocoa font-semibold text-white disabled:opacity-50">{busy ? "Entrando..." : "Entrar"}</button>
