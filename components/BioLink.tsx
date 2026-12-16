@@ -73,7 +73,7 @@ export default function BioLink() {
 
         {/* Topo: logo + Entrar / Cadastrar-se */}
         <motion.header variants={item} className="flex items-center justify-between">
-          <Image src="/images/logo.png" alt={c.name} width={118} height={58} priority className="logo-adapt h-auto w-[72px] shrink-0 sm:w-[86px] lg:w-[130px]" />
+          <Link href="/" aria-label="Voltar ao início" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="shrink-0 cursor-pointer"><Image src="/images/logo.png" alt={c.name} width={118} height={58} priority className="logo-adapt h-auto w-[72px] sm:w-[86px] lg:w-[130px]" /></Link>
           {session ? (
             <nav className="flex items-center gap-1.5 sm:gap-2" aria-label="Conta">
               <ThemeToggle compact />
