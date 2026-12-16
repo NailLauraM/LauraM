@@ -67,7 +67,7 @@ export default function AdminPanel({ initialTab = "Início" }: { initialTab?: st
     const entrada = (i: number) => ({ initial: anim ? { opacity: 0, x: -18 } : false, animate: { opacity: 1, x: 0 }, transition: { delay: anim ? 0.1 + i * 0.045 : 0, duration: 0.5, ease: [0.22, 1, 0.36, 1] as const } });
     return (
     <nav aria-label="Menu do painel" className="flex h-full flex-col">
-      <div className="px-5 pb-4 pt-6"><Image src="/images/logo.png" alt="Laura M. Nail Designer" width={118} height={58} className="h-auto w-28 brightness-0 invert" /></div>
+      <div className="px-5 pb-4 pt-6"><button type="button" aria-label="Voltar ao início" onClick={() => go("Início")} className="cursor-pointer"><Image src="/images/logo.png" alt="Laura M. Nail Designer" width={118} height={58} className="h-auto w-28 brightness-0 invert" /></button></div>
       <ul className="flex-1 space-y-1 overflow-y-auto px-3 pb-5 [scrollbar-width:none]">
         {MENU.map((m, i) => (
           <motion.li key={m.id} {...entrada(i)}>
@@ -115,7 +115,7 @@ export default function AdminPanel({ initialTab = "Início" }: { initialTab?: st
 
       <header className="sticky top-0 z-30 flex items-center justify-between gap-2 bg-[#faf8f4]/80 px-4 py-2.5 backdrop-blur-xl lg:hidden">
         <button aria-label="Abrir menu" onClick={() => setOpen(true)} className="grid h-11 w-11 place-items-center rounded-full bg-cocoa text-white"><Icon name="menu" /></button>
-        <Image src="/images/logo.png" alt="Laura M. Nail Designer" width={118} height={58} className="logo-adapt h-auto w-20" />
+        <button type="button" aria-label="Voltar ao início" onClick={() => go("Início")} className="cursor-pointer"><Image src="/images/logo.png" alt="Laura M. Nail Designer" width={118} height={58} className="logo-adapt h-auto w-20" /></button>
         <div className="flex items-center gap-1.5">
           <button aria-label="Atualizar informações" onClick={refresh} className="grid h-11 w-11 place-items-center rounded-full border border-white/60 bg-white/40 text-cocoa backdrop-blur-xl">
             <motion.span animate={{ rotate: spin * 360 }} transition={{ duration: 0.7, ease: "easeInOut" }}><Icon name="refresh" /></motion.span>
