@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "./PasswordInput";
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -234,9 +235,9 @@ function Configuracoes({ session }: { session: Session }) {
         <h2 className="mb-1 font-bold text-cocoa">Trocar senha</h2>
         <p className="mb-3 text-xs text-cocoa/75">{temSenha ? "Se você nunca trocou, sua senha atual é a data de nascimento (ddmmaaaa). A nova senha precisa ter no mínimo 4 caracteres." : "Você agendou só com nome e celular e ainda não tem senha. Crie uma (mínimo 4 caracteres) para entrar de qualquer aparelho com o seu celular."}</p>
         <div className="space-y-3">
-          {temSenha && <Field label="Senha atual"><input className={inp} type="password" autoComplete="current-password" value={pw.atual} onChange={(e) => setPw((s) => ({ ...s, atual: e.target.value }))} /></Field>}
-          <Field label="Nova senha"><input className={inp} type="password" autoComplete="new-password" value={pw.nova} onChange={(e) => setPw((s) => ({ ...s, nova: e.target.value }))} /></Field>
-          <Field label="Confirmar nova senha"><input className={inp} type="password" autoComplete="new-password" value={pw.conf} onChange={(e) => setPw((s) => ({ ...s, conf: e.target.value }))} /></Field>
+          {temSenha && <Field label="Senha atual"><PasswordInput className={inp} autoComplete="current-password" value={pw.atual} onChange={(e) => setPw((s) => ({ ...s, atual: e.target.value }))} /></Field>}
+          <Field label="Nova senha"><PasswordInput className={inp} autoComplete="new-password" value={pw.nova} onChange={(e) => setPw((s) => ({ ...s, nova: e.target.value }))} /></Field>
+          <Field label="Confirmar nova senha"><PasswordInput className={inp} autoComplete="new-password" value={pw.conf} onChange={(e) => setPw((s) => ({ ...s, conf: e.target.value }))} /></Field>
           {aviso(pwMsg)}
           <Btn onClick={trocarSenha} disabled={busy || (temSenha && !pw.atual) || !pw.nova} className="w-full">{temSenha ? "Alterar senha" : "Criar senha"}</Btn>
         </div>

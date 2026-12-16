@@ -1,4 +1,5 @@
 "use client";
+import PasswordInput from "./PasswordInput";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { inp } from "./admin/ui";
@@ -35,9 +36,9 @@ export default function SetupAdmin() {
         {estado === "livre" && (
           <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
             <p className="text-sm text-cocoa/80">Crie a senha de acesso ao painel. Use no mínimo 4 caracteres. Guarde em um gerenciador de senhas.</p>
-            <input className={inp} type="password" autoComplete="off" placeholder="Código de configuração" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
-            <input className={inp} type="password" autoComplete="new-password" placeholder="Nova senha" value={senha} onChange={(e) => setSenha(e.target.value)} />
-            <input className={inp} type="password" autoComplete="new-password" placeholder="Repita a nova senha" value={senha2} onChange={(e) => setSenha2(e.target.value)} />
+            <PasswordInput className={inp} autoComplete="off" placeholder="Código de configuração" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+            <PasswordInput className={inp} autoComplete="new-password" placeholder="Nova senha" value={senha} onChange={(e) => setSenha(e.target.value)} />
+            <PasswordInput className={inp} autoComplete="new-password" placeholder="Repita a nova senha" value={senha2} onChange={(e) => setSenha2(e.target.value)} />
             {msg && <p role="alert" className="text-sm font-semibold text-rose-700">{msg}</p>}
             <button type="submit" className="h-12 w-full rounded-full bg-cocoa font-semibold text-white">Definir senha</button>
           </form>
