@@ -71,7 +71,7 @@ const initial = {
   medicamentoQual: "", alergias: "", outras: "",
 };
 
-export default function SignupModal({ open, onClose, adminMode, edit, onSaved, onLogin }: { onLogin?: () => void; open: boolean; onClose: () => void; adminMode?: boolean; edit?: Client | null; onSaved?: (oldWhats: string, c: Client) => void }) {
+function SignupCompleto({ open, onClose, adminMode, edit, onSaved, onLogin }: { onLogin?: () => void; open: boolean; onClose: () => void; adminMode?: boolean; edit?: Client | null; onSaved?: (oldWhats: string, c: Client) => void }) {
   const [f, setF] = useState(initial);
   const [yn, setYn] = useState<Record<string, YN>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -385,4 +385,112 @@ export default function SignupModal({ open, onClose, adminMode, edit, onSaved, o
       )}
     </AnimatePresence>
   );
+}
+
+type ModalProps = { onLogin?: () => void; open: boolean; onClose: () => void; adminMode?: boolean; edit?: Client | null; onSaved?: (oldWhats: string, c: Client) => void };
+
+// Cadastro público: só nome e celular. E-mail, nascimento e o resto ela preenche depois, no perfil.
+function SignupSimples({ open, onClose, onLogin }: ModalProps) {
+  const [nome, setNome] = useState("");
+  const [whats, setWhats] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [saveErr, setSaveErr] = useState("");
+  const [taken, setTaken] = useState(false);
+  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [open, onClose]);
+  useScrollLock(open);
+
+  async function submit(ev: { preventDefault: () => void }) {
+    ev.preventDefault();
+    const e: Record<string, string> = {};
+    if (nome.trim().length < 2) e.nome = "Informe seu nome.";
+    if (whats.replace(/\D/g, "").length < 10) e.whatsapp = "Informe um celular válido com DDD.";
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setSaving(true);
+    const rec = { id: crypto.randomUUID(), nome: nome.trim(), whatsapp: whats, criadoEm: new Date().toISOString() } as Client;
+    const r = await saveClient(rec, false);
+    setSaving(false);
+    if (typeof r === "object" && r.campo) { setTaken(true); setErrors({ whatsapp: r.erro }); return; }
+    if (typeof r === "object") { setSaveErr(r.erro); return; }
+    setSaveErr("");
+    setDone(true);
+  }
+
+  function close() {
+    onClose();
+    setTimeout(() => { setDone(false); setErrors({}); setNome(""); setWhats(""); setSaveErr(""); setTaken(false); }, 300);
+  }
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/40 backdrop-blur-sm sm:items-center sm:p-6"
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          onMouseDown={(e) => e.target === e.currentTarget && close()}
+        >
+          <motion.div
+            role="dialog" aria-modal="true" aria-labelledby="signup-title"
+            initial={{ y: 60, opacity: 0, scale: 0.98 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 60, opacity: 0 }}
+            transition={{ type: "spring", damping: 28, stiffness: 280 }}
+            className="relative flex max-h-[94dvh] w-full min-w-0 max-w-md flex-col overflow-hidden rounded-t-[2rem] bg-[#faf8f4] shadow-2xl sm:rounded-[2rem]"
+          >
+            <button onClick={close} aria-label="Fechar" className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full bg-sand text-cocoa transition hover:bg-beige">
+              <CloseIcon className="h-5 w-5" />
+            </button>
+            {done ? (
+              <div className="grid place-items-center px-8 py-16 text-center">
+                <div>
+                  <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-cocoa text-white"><CheckIcon className="h-8 w-8" /></span>
+                  <h2 className="mt-5 text-2xl font-extrabold text-cocoa">Cadastro concluído!</h2>
+                  <p className="mt-2 text-cocoa/85">Obrigada, {nome.trim().split(" ")[0]}. Seu login já está ativo. Complete seus dados e crie sua senha quando quiser, no seu perfil.</p>
+                  <button onClick={close} className="mt-7 h-12 rounded-full bg-cocoa px-8 font-semibold text-white">Continuar</button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
+                <div className="space-y-4 px-5 pb-6 pt-5 pr-16 sm:px-8">
+                  <p className="inline-flex items-center gap-1.5 rounded-full bg-beige/70 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-cocoa">
+                    <UserPlusIcon className="h-3.5 w-3.5" /> Primeiro acesso
+                  </p>
+                  <div>
+                    <h2 id="signup-title" className="text-2xl font-extrabold leading-tight text-cocoa">Cadastre-se</h2>
+                    <p className="mt-1.5 text-sm text-cocoa/85">Só nome e celular. Os outros dados você preenche depois, no seu perfil.</p>
+                  </div>
+                  <label className="block min-w-0"><Label required>Nome</Label>
+                    <input className={field} value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="name" />
+                    {errors.nome && <p data-error className="mt-1 text-xs font-medium text-rose-700">{errors.nome}</p>}</label>
+                  <label className="block min-w-0"><Label required>Celular</Label>
+                    <input className={field} inputMode="tel" placeholder="(85) 99999-9999" value={whats} autoComplete="tel"
+                      onChange={(e) => { setTaken(false); setWhats(maskPhone(e.target.value)); }} />
+                    {errors.whatsapp && <p data-error className="mt-1 text-xs font-medium text-rose-700">{errors.whatsapp}</p>}
+                    {taken && onLogin && <p className="mt-1 text-xs text-cocoa/85">Se é você, <button type="button" onClick={onLogin} className="font-bold underline underline-offset-2">entre na sua conta ou recupere a senha</button>.</p>}</label>
+                </div>
+                {saveErr && <p role="alert" className="bg-[#faf8f4] px-5 pb-2 text-sm font-semibold text-rose-700 sm:px-8">{saveErr}</p>}
+                <footer className="flex gap-3 border-t border-cocoa/10 bg-[#faf8f4] px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-8">
+                  <button type="button" onClick={close} className="h-12 flex-1 rounded-full border border-cocoa/25 text-sm font-semibold text-cocoa transition hover:bg-sand">Agora não</button>
+                  <button type="submit" disabled={saving} className="h-12 flex-[1.5] rounded-full bg-cocoa text-sm font-semibold text-white shadow-lg shadow-cocoa/25 transition active:scale-[0.98] disabled:opacity-60">
+                    {saving ? "Salvando..." : "Cadastrar"}
+                  </button>
+                </footer>
+              </form>
+            )}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export default function SignupModal(props: ModalProps) {
+  // Cliente se cadastrando: só nome e celular. Painel da Laura (novo/editar): ficha completa.
+  return !props.edit && !props.adminMode ? <SignupSimples {...props} /> : <SignupCompleto {...props} />;
 }
