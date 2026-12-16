@@ -73,11 +73,12 @@ export default function LoginModal({ open, onClose, onSignup }: { open: boolean;
             <h2 className="mt-4 text-2xl font-extrabold text-cocoa">Entrar</h2>
             <p className="mt-1 text-sm text-cocoa/85">Clientes: use seu nome (como informou no cadastro) e, como senha, seu número de celular só com números, sem espaços (ex.: 85999999999).</p>
             <label className="mt-4 block text-[13px] font-semibold text-cocoa">Nome de usuário
-              <input value={id} onChange={(e) => setId(/^[\d(]/.test(e.target.value) ? maskPhone(e.target.value) : e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Seu nome" className={`${input} mt-1.5 font-normal`} />
+              <input value={id} onChange={(e) => setId(/^[\d(]/.test(e.target.value) ? maskPhone(e.target.value) : e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="O nome que você cadastrou" className={`${input} mt-1.5 font-normal`} />
             </label>
             <label className="mt-3 block text-[13px] font-semibold text-cocoa">Senha
-              <PasswordInput wrapperClassName="mt-1.5" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" placeholder="Seu celular, só números" className={`${input} font-normal`} />
+              <PasswordInput wrapperClassName="mt-1.5" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" placeholder="Seu celular, só números (85999999999)" className={`${input} font-normal`} />
             </label>
+            <p className="mt-2 text-xs text-cocoa/80">Usuário: o nome que você colocou no cadastro (maiúsculas e minúsculas não importam). Senha: seu número de celular, sem espaços e sem pontuação.</p>
             {msg && <p role="alert" className="mt-2 text-xs font-medium text-rose-700">{msg}</p>}
             <button type="button" onClick={() => submit()} disabled={busy || !id || !pw} className="mt-4 h-12 w-full rounded-full bg-cocoa font-semibold text-white disabled:opacity-50">{busy ? "Entrando..." : "Entrar"}</button>
             <button type="button" onClick={() => { setForgot(true); setMsg(""); }} className="mt-3 w-full text-sm font-semibold text-cocoa underline underline-offset-4">Esqueci minha senha</button>
