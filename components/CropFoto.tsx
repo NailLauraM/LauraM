@@ -6,14 +6,14 @@ import { Btn } from "./admin/ui";
 import { useScrollLock } from "@/lib/useScrollLock";
 
 const VIEW_MAX = 288; // lado máximo da área de enquadramento (px)
-const OUT = 400;  // lado da imagem final (px)
+const OUT = 400;  // lado maior da imagem final (px)
 
-/** Recorte da foto de perfil: arraste para posicionar, use o zoom para ajustar. Devolve um JPEG quadrado (data URL). */
-export default function CropFoto({ arquivo, onCancel, onDone }: { arquivo: File; onCancel: () => void; onDone: (dataUrl: string) => void }) {
+/** Recorte de foto: arraste para posicionar, use o zoom para ajustar. Devolve um JPEG (data URL) na proporção pedida (padrão: quadrado com máscara circular). */
+export default function CropFoto({ arquivo, onCancel, onDone, aspecto = 1, circulo = true, saida = OUT }: { arquivo: File; onCancel: () => void; onDone: (dataUrl: string) => void; aspecto?: number; circulo?: boolean; saida?: number }) {
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [erro, setErro] = useState("");
   const [zoom, setZoom] = useState(1);
-  const [VIEW, setView] = useState(VIEW_MAX); // lado real da área (encolhe em telas estreitas, sempre quadrado)
+  const [VW, setView] = useState(VIEW_MAX); // largura real da área (encolhe em telas estreitas)
   const caixa = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x: 0, y: 0 }); // deslocamento do centro da imagem, em px da área
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
@@ -35,11 +35,13 @@ export default function CropFoto({ arquivo, onCancel, onDone }: { arquivo: File;
     return () => ro.disconnect();
   }, [erro]);
 
-  const base = img ? VIEW / Math.min(img.width, img.height) : 1; // escala que cobre a área
+  const VH = VW / aspecto; // altura da área
+  const OW = aspecto >= 1 ? saida : Math.round(saida * aspecto), OH = aspecto >= 1 ? Math.round(saida / aspecto) : saida;
+  const base = img ? Math.max(VW / img.width, VH / img.height) : 1; // escala que cobre a área
   const esc = base * zoom;
   const limitar = (p: { x: number; y: number }, z = zoom) => {
     if (!img) return p;
-    const mx = Math.max(0, (img.width * base * z - VIEW) / 2), my = Math.max(0, (img.height * base * z - VIEW) / 2);
+    const mx = Math.max(0, (img.width * base * z - VW) / 2), my = Math.max(0, (img.height * base * z - VH) / 2);
     return { x: Math.min(mx, Math.max(-mx, p.x)), y: Math.min(my, Math.max(-my, p.y)) };
   };
   const posL = limitar(pos);
@@ -47,12 +49,12 @@ export default function CropFoto({ arquivo, onCancel, onDone }: { arquivo: File;
 
   function gerar() {
     if (!img) return;
-    const c = document.createElement("canvas"); c.width = OUT; c.height = OUT;
+    const c = document.createElement("canvas"); c.width = OW; c.height = OH;
     const ctx = c.getContext("2d")!;
-    const k = OUT / VIEW;
-    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, OUT, OUT);
+    const k = OW / VW;
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, OW, OH);
     const w = img.width * esc * k, h = img.height * esc * k;
-    ctx.drawImage(img, OUT / 2 + posL.x * k - w / 2, OUT / 2 + posL.y * k - h / 2, w, h);
+    ctx.drawImage(img, OW / 2 + posL.x * k - w / 2, OH / 2 + posL.y * k - h / 2, w, h);
     onDone(c.toDataURL("image/jpeg", 0.85));
   }
 
@@ -66,18 +68,18 @@ export default function CropFoto({ arquivo, onCancel, onDone }: { arquivo: File;
         <h2 className="text-lg font-extrabold text-cocoa">Ajustar foto</h2>
         <p className="mt-0.5 text-sm text-cocoa/75">Arraste a foto e use o zoom para escolher o enquadramento.</p>
         {erro ? <p role="alert" className="mt-4 text-sm font-semibold text-rose-700">{erro}</p> : (
-          <div ref={caixa} className="mx-auto mt-4 touch-none select-none overflow-hidden rounded-2xl bg-cocoa/10" style={{ width: "100%", maxWidth: VIEW_MAX, height: VIEW }}>
-            <div className="relative cursor-grab active:cursor-grabbing" style={{ width: VIEW, height: VIEW }}
+          <div ref={caixa} className="mx-auto mt-4 touch-none select-none overflow-hidden rounded-2xl bg-cocoa/10" style={{ width: "100%", maxWidth: VIEW_MAX, height: VH }}>
+            <div className="relative cursor-grab active:cursor-grabbing" style={{ width: VW, height: VH }}
               onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, px: posL.x, py: posL.y }; }}
               onPointerMove={(e) => { const d = drag.current; if (d) setPos(limitar({ x: d.px + e.clientX - d.x, y: d.py + e.clientY - d.y })); }}
               onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
               {img && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={img.src} alt="" draggable={false} className="pointer-events-none absolute"
-                  style={{ maxWidth: "none", maxHeight: "none", width: img.width * esc, height: img.height * esc, left: VIEW / 2 + posL.x - (img.width * esc) / 2, top: VIEW / 2 + posL.y - (img.height * esc) / 2 }} />
+                  style={{ maxWidth: "none", maxHeight: "none", width: img.width * esc, height: img.height * esc, left: VW / 2 + posL.x - (img.width * esc) / 2, top: VH / 2 + posL.y - (img.height * esc) / 2 }} />
               )}
               {/* escurece fora do círculo, que é como a foto aparece no perfil */}
-              <div className="pointer-events-none absolute inset-0 rounded-full" style={{ boxShadow: "0 0 0 999px rgba(0,0,0,.5)", border: "2px solid rgba(255,255,255,.9)" }} />
+              <div className={`pointer-events-none absolute inset-0 ${circulo ? "rounded-full" : ""}`} style={{ boxShadow: "0 0 0 999px rgba(0,0,0,.5)", border: "2px solid rgba(255,255,255,.9)" }} />
             </div>
           </div>
         )}

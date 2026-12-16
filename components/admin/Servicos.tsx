@@ -2,20 +2,25 @@
 import { useRef, useState } from "react";
 import { type Adicional, type Servico, K, brl, precoFinal, temPromo, defaultAdicionais, defaultServicos, num, ordenarServicos, uid, useList } from "@/lib/data";
 import { moneyToMask } from "@/lib/mask";
-import { uploadImage } from "@/lib/photos";
+import { sendDataUrl } from "@/lib/photos";
+import CropFoto from "../CropFoto";
 import { Btn, Card, Empty, Field, Icon, Sheet, Title, inp, useConfirm, MoneyInput } from "./ui";
 
 /** Campo de foto do serviço/adicional: envia ao servidor (somente JPEG já reduzido, validado lá) e guarda a URL. */
 function FotoCampo({ foto, onChange }: { foto?: string; onChange: (url: string | undefined) => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [recorte, setRecorte] = useState<File | null>(null);
+  async function enviar(dataUrl: string) {
+    setRecorte(null); setBusy(true); setMsg("");
+    try { onChange(await sendDataUrl(dataUrl)); } catch (er) { setMsg(er instanceof Error ? er.message : "Não foi possível enviar a foto."); }
+    setBusy(false);
+  }
   async function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]; e.target.value = "";
     if (!f) return;
     if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 15_000_000) { setMsg("Use uma imagem JPG, PNG ou WebP de até 15 MB."); return; }
-    setBusy(true); setMsg("");
-    try { onChange(await uploadImage(f, 800)); } catch (er) { setMsg(er instanceof Error ? er.message : "Não foi possível enviar a foto."); }
-    setBusy(false);
+    setMsg(""); setRecorte(f);
   }
   return (
     <div className="rounded-2xl bg-sand/70 p-3">
@@ -30,6 +35,7 @@ function FotoCampo({ foto, onChange }: { foto?: string; onChange: (url: string |
         </div>
       </div>
       {msg && <p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{msg}</p>}
+      {recorte && <CropFoto arquivo={recorte} circulo={false} saida={800} onCancel={() => setRecorte(null)} onDone={enviar} />}
     </div>
   );
 }

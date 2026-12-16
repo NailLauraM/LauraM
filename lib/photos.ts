@@ -16,7 +16,11 @@ export function usePhotos() {
 
 /** Reduz a imagem no navegador e envia ao servidor, que guarda no Storage e devolve a URL pública. */
 export async function uploadImage(file: File, max = 1000): Promise<string> {
-  const dataUrl = await fileToDataUrl(file, max);
+  return sendDataUrl(await fileToDataUrl(file, max));
+}
+
+/** Envia uma imagem (data URL) ao servidor e devolve a URL pública. */
+export async function sendDataUrl(dataUrl: string): Promise<string> {
   const r = await fetch("/api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ dataUrl }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro ?? "Falha no envio da imagem");
