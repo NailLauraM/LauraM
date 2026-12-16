@@ -55,8 +55,10 @@ export type ClienteRow = { id: string; data: Record<string, unknown>; secret: st
 /** Busca o cadastro pelo celular (só dígitos). */
 export async function clientePorFone(phone: string): Promise<ClienteRow | null> {
   if (!phone) return null;
+  const canon = (v: string) => { const d = onlyDigits(v); return (d.length === 12 || d.length === 13) && d.startsWith("55") ? d.slice(2) : d; }; // +55 85 9... = 85 9...
+  const alvo = canon(phone);
   const { data } = await db().from("records").select("id, data, secret, perfil").eq("collection", "clientes");
-  return ((data ?? []) as ClienteRow[]).find((r) => onlyDigits(String(r.data.whatsapp ?? "")) === phone) ?? null;
+  return ((data ?? []) as ClienteRow[]).find((r) => canon(String(r.data.whatsapp ?? "")) === alvo) ?? null;
 }
 
 /**

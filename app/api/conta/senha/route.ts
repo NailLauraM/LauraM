@@ -13,11 +13,12 @@ export async function POST(req: Request) {
   if (await tooManyAttempts([chave])) return err("Muitas tentativas. Aguarde 15 minutos.", 429);
   const atual = String(b.atual ?? "").normalize("NFKC").trim();
   const nova = String(b.nova ?? "").normalize("NFKC").trim();
-  const ok = atual.length > 0 && atual.length <= 80 && ((await verifySecret(atual, c.row.secret)) || (normalizeBirth(atual) !== atual && (await verifySecret(normalizeBirth(atual), c.row.secret))));
+  const semSenha = !c.row.secret; // cadastro feito só com nome e celular: ainda não tem senha, então não há "senha atual"
+  const ok = semSenha || atual.length > 0 && atual.length <= 80 && ((await verifySecret(atual, c.row.secret)) || (normalizeBirth(atual) !== atual && (await verifySecret(normalizeBirth(atual), c.row.secret))));
   if (!ok) { await recordFailure([chave]); return err("A senha atual não confere.", 400); }
   const ruim = senhaValida(nova);
   if (ruim) return err(ruim);
-  if (nova === atual) return err("A nova senha precisa ser diferente da atual.");
+  if (!semSenha && nova === atual) return err("A nova senha precisa ser diferente da atual.");
   const { error } = await db().from("records").update({ secret: await hashSecret(nova) }).eq("collection", "clientes").eq("id", c.row.id);
   if (error) return err("Não foi possível salvar a senha.", 500);
   await clearFailures([chave]);

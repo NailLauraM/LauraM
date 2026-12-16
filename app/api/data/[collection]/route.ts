@@ -44,7 +44,7 @@ export async function PUT(req: Request, { params }: Ctx) {
       data = { ...v.data, id: rec.id, criadoEm: (antes?.criadoEm as string) ?? (rec.criadoEm as string) ?? new Date().toISOString(),
         ...(antes?.foto ? { foto: antes.foto } : {}), ...(typeof antes?.selosAjuste === "number" ? { selosAjuste: antes.selosAjuste } : {}), ...(antes?.criadoPor ? { criadoPor: antes.criadoPor } : {}) } as Rec;
       // a senha só é (re)definida em cadastro novo ou se a data de nascimento mudou; editar outros dados NÃO apaga a senha que a cliente escolheu
-      if (!antes || antes.nascimento !== v.data.nascimento) secret = await senhaDoCliente(String(v.data.nascimento));
+      if (v.data.nascimento && (!antes || antes.nascimento !== v.data.nascimento)) secret = await senhaDoCliente(String(v.data.nascimento));
     }
     if (collection === "agenda" && !(rec.data && rec.hora && rec.duracao)) return err("Agendamento incompleto.");
     let remarcado = false;

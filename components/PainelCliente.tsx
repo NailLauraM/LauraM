@@ -12,7 +12,7 @@ import { WhatsAppIcon } from "./Icons";
 import CoresPreferidas from "./CoresPreferidas";
 import { lerCores } from "@/lib/cartela";
 import Footer from "./Footer";
-import { Btn, Card, Empty, Field, Icon, SelosGrid, inp } from "./admin/ui";
+import { Btn, Card, DateField, Empty, Field, Icon, SelosGrid, inp } from "./admin/ui";
 
 const ABAS = [
   { id: "agendamentos", label: "Meus agendamentos", icon: "calendar" },
@@ -150,6 +150,8 @@ const txt = (v: unknown) => (typeof v === "string" ? v : "");
 
 function Configuracoes({ session }: { session: Session }) {
   const [cad, setCad] = useState<Cad | null>(null);
+  const [temSenha, setTemSenha] = useState(true);
+  const [nasc, setNasc] = useState("");
   const [f, setF] = useState<Record<string, string>>({});
   const [semInsta, setSemInsta] = useState(false);
   const [paleta, setPaleta] = useState<string[]>([]);
@@ -161,7 +163,7 @@ function Configuracoes({ session }: { session: Session }) {
   useEffect(() => {
     fetch("/api/conta", { cache: "no-store", credentials: "same-origin" }).then((r) => r.json()).then((j) => {
       const c = j.cadastro as Cad | undefined; if (!c) return;
-      setCad(c); setSemInsta(!!c.semInstagram); setPaleta(lerCores(c.coresCartela));
+      setCad(c); setTemSenha(j.temSenha !== false); setSemInsta(!!c.semInstagram); setPaleta(lerCores(c.coresCartela));
       setF(Object.fromEntries(["nome", "email", "instagram", "cores", "profissao", "origem", "endereco", "bairro", "cidade", "estado", "alergias", "outras"].map((k) => [k, txt(c[k])])));
     }).catch(() => setMsg({ ok: false, t: "Não foi possível carregar seus dados." }));
   }, []);
@@ -170,10 +172,10 @@ function Configuracoes({ session }: { session: Session }) {
   async function salvar() {
     setBusy(true); setMsg(null);
     try {
-      const r = await fetch("/api/conta", { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ ...f, semInstagram: semInsta, coresCartela: paleta, anamnese: cad?.anamnese }) });
+      const r = await fetch("/api/conta", { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ ...f, ...(nasc ? { nascimento: nasc } : {}), semInstagram: semInsta, coresCartela: paleta, anamnese: cad?.anamnese }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) setMsg({ ok: false, t: j.erro ?? "Não foi possível salvar." });
-      else { setMsg({ ok: true, t: "Dados atualizados!" }); await refreshSession(); }
+      else { setMsg({ ok: true, t: "Dados atualizados!" }); if (j.cadastro) setCad(j.cadastro as Cad); if (typeof j.temSenha === "boolean") setTemSenha(j.temSenha); setNasc(""); await refreshSession(); }
     } catch { setMsg({ ok: false, t: "Sem conexão. Nada foi salvo, tente novamente." }); }
     setBusy(false);
   }
@@ -186,7 +188,7 @@ function Configuracoes({ session }: { session: Session }) {
       const r = await fetch("/api/conta/senha", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ atual: pw.atual, nova: pw.nova }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) setPwMsg({ ok: false, t: j.erro ?? "Não foi possível trocar a senha." });
-      else { setPwMsg({ ok: true, t: "Senha alterada! Use a nova senha no próximo acesso." }); setPw({ atual: "", nova: "", conf: "" }); }
+      else { setTemSenha(true); setPwMsg({ ok: true, t: "Senha salva! Use o seu celular e essa senha no próximo acesso." }); setPw({ atual: "", nova: "", conf: "" }); }
     } catch { setPwMsg({ ok: false, t: "Sem conexão. Tente novamente." }); }
     setBusy(false);
   }
@@ -206,7 +208,9 @@ function Configuracoes({ session }: { session: Session }) {
           <Field label="Nome completo"><input className={inp} value={f.nome ?? ""} onChange={set("nome")} autoComplete="name" /></Field>
           <Field label="WhatsApp" hint="É o seu login. Para trocar o número, fale com a Laura."><input className={inp} value={txt(cad.whatsapp)} disabled /></Field>
           <Field label="E-mail"><input className={inp} type="email" value={f.email ?? ""} onChange={set("email")} autoComplete="email" /></Field>
-          <Field label="Data de nascimento" hint="Para corrigir a data, fale com a Laura."><input className={inp} value={fmtDate(txt(cad.nascimento))} disabled /></Field>
+          {cad.nascimento
+            ? <Field label="Data de nascimento" hint="Para corrigir a data, fale com a Laura."><input className={inp} value={fmtDate(txt(cad.nascimento))} disabled /></Field>
+            : <Field label="Data de nascimento" hint="Opcional. Se você ainda não tem senha, a data vira a sua senha de acesso (ddmmaaaa)."><DateField value={nasc} max={todayISO()} onChange={setNasc} /></Field>}
           <div>
             <Field label="@ do Instagram"><input className={inp} placeholder="@seuusuario" disabled={semInsta} value={f.instagram ?? ""} onChange={set("instagram")} /></Field>
             <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm text-cocoa/80"><input type="checkbox" className="h-4 w-4 accent-[#4a321e]" checked={semInsta} onChange={(e) => setSemInsta(e.target.checked)} />Não possuo Instagram</label>
@@ -228,13 +232,13 @@ function Configuracoes({ session }: { session: Session }) {
 
       <Card className="!p-5">
         <h2 className="mb-1 font-bold text-cocoa">Trocar senha</h2>
-        <p className="mb-3 text-xs text-cocoa/75">Se você nunca trocou, sua senha atual é a data de nascimento (ddmmaaaa). A nova senha precisa ter no mínimo 4 caracteres.</p>
+        <p className="mb-3 text-xs text-cocoa/75">{temSenha ? "Se você nunca trocou, sua senha atual é a data de nascimento (ddmmaaaa). A nova senha precisa ter no mínimo 4 caracteres." : "Você agendou só com nome e celular e ainda não tem senha. Crie uma (mínimo 4 caracteres) para entrar de qualquer aparelho com o seu celular."}</p>
         <div className="space-y-3">
-          <Field label="Senha atual"><input className={inp} type="password" autoComplete="current-password" value={pw.atual} onChange={(e) => setPw((s) => ({ ...s, atual: e.target.value }))} /></Field>
+          {temSenha && <Field label="Senha atual"><input className={inp} type="password" autoComplete="current-password" value={pw.atual} onChange={(e) => setPw((s) => ({ ...s, atual: e.target.value }))} /></Field>}
           <Field label="Nova senha"><input className={inp} type="password" autoComplete="new-password" value={pw.nova} onChange={(e) => setPw((s) => ({ ...s, nova: e.target.value }))} /></Field>
           <Field label="Confirmar nova senha"><input className={inp} type="password" autoComplete="new-password" value={pw.conf} onChange={(e) => setPw((s) => ({ ...s, conf: e.target.value }))} /></Field>
           {aviso(pwMsg)}
-          <Btn onClick={trocarSenha} disabled={busy || !pw.atual || !pw.nova} className="w-full">Alterar senha</Btn>
+          <Btn onClick={trocarSenha} disabled={busy || (temSenha && !pw.atual) || !pw.nova} className="w-full">{temSenha ? "Alterar senha" : "Criar senha"}</Btn>
         </div>
       </Card>
     </section>

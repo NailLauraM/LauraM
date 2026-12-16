@@ -1,4 +1,5 @@
-import { err, json, onlyDigits, sessaoAtual, sameOrigin } from "@/lib/server/auth";
+import { clientIp, clientePorFone, err, json, makeCookie, onlyDigits, recordFailure, sessaoAtual, sameOrigin, tooManyAttempts } from "@/lib/server/auth";
+import { campoDuplicado } from "@/lib/server/clientes";
 import { configured, db } from "@/lib/server/db";
 import { expirarReservas, listar, type Rec } from "@/lib/server/records";
 import { defaultSettings, precoFinal, slotsDoDia, type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings } from "@/lib/domain";
@@ -12,7 +13,6 @@ export async function POST(req: Request) {
   if (!configured()) return err("Serviço indisponível.", 503);
   if (!sameOrigin(req)) return err("Origem não permitida.", 403);
   const s = await sessaoAtual(req);
-  if (!s || (s.role !== "client" && s.role !== "admin")) return err("Faça login para agendar.", 401);
   let b: Record<string, unknown>;
   try { b = await req.json(); } catch { return err("Dados inválidos."); }
 
@@ -20,6 +20,39 @@ export async function POST(req: Request) {
   const [servicos, adicionais, bloqueios, agenda, docs, clientes] = await Promise.all([
     listar("servicos"), listar("adicionais"), listar("bloqueios"), listar("agenda"), listar("doc"), listar("clientes"),
   ]);
+  // Sem login: basta nome e celular. O cadastro é criado (ou reaproveitado) pelo celular; o resto do perfil a cliente preenche depois.
+  let nomeCli = "", whatsCli = "", sessao: { role: "client"; name: string; phone: string; cadastro: true } | undefined, cookie: string | undefined;
+  if (s) {
+    const cli = s.phone ? clientes.find((c) => onlyDigits(String(c.whatsapp)) === s.phone) : undefined;
+    nomeCli = String(cli?.nome ?? s.name); whatsCli = String(cli?.whatsapp ?? "");
+  } else {
+    const nome = String(b.nome ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").slice(0, 120);
+    const fone = onlyDigits(String(b.celular ?? ""));
+    if (nome.length < 2) return err("Informe seu nome.");
+    if (fone.length < 10 || fone.length > 13) return err("Informe um celular válido com DDD.");
+    const ip = `reserva:${clientIp(req)}`;
+    if (await tooManyAttempts([ip], 20)) return err("Muitas tentativas. Tente novamente em alguns minutos.", 429);
+    await recordFailure([ip]);
+    let row = await clientePorFone(fone);
+    let novo = false;
+    if (!row) {
+      const id = crypto.randomUUID();
+      const data = { id, nome, whatsapp: String(b.celular ?? "").slice(0, 20), criadoEm: new Date().toISOString(), criadoPor: "agendamento" };
+      const { error } = await db().from("records").insert({ collection: "clientes", id, data, secret: null });
+      if (error && !campoDuplicado(error)) return err("Não foi possível salvar seus dados. Tente novamente.", 500);
+      row = await clientePorFone(fone);
+      novo = !error;
+    }
+    if (!row) return err("Não foi possível salvar seus dados. Tente novamente.", 500);
+    nomeCli = String(row.data.nome ?? nome); whatsCli = String(row.data.whatsapp ?? "");
+    // Só quem acabou de criar o cadastro entra direto (para ver o perfil depois). Celular que já tinha cadastro NÃO ganha sessão: ninguém assume a conta de outra pessoa só digitando o número.
+    if (novo) {
+      const first = nomeCli.split(" ")[0], phone = onlyDigits(whatsCli);
+      sessao = { role: "client", name: first, phone, cadastro: true };
+      cookie = makeCookie({ role: "client", name: first, phone });
+    }
+  }
+
   const sv = (servicos as unknown as Servico[]).find((x) => x.id === b.servicoId && x.ativo);
   if (!sv) return err("Serviço indisponível.");
   const adIds = Array.isArray(b.adicionais) ? (b.adicionais as unknown[]).map(String) : [];
@@ -32,12 +65,11 @@ export async function POST(req: Request) {
 
   const settings = { ...defaultSettings, ...((docs.find((d) => d.id === "settings")?.v as Partial<Settings>) ?? {}) };
   const validade = Math.max(30, settings.validadeMin);
-  const cli = clientes.find((c) => onlyDigits(String(c.whatsapp)) === s.phone);
   const formato = FORMATOS.includes(String(b.formato)) ? String(b.formato) : "";
   const tamanho = TAMANHOS.includes(String(b.tamanho)) ? String(b.tamanho) : "";
   const id = crypto.randomUUID();
   const ag: Rec = {
-    id, clienteNome: String(cli?.nome ?? s.name), clienteWhats: String(cli?.whatsapp ?? ""), servicoId: sv.id, servicoNome: sv.nome,
+    id, clienteNome: nomeCli, clienteWhats: whatsCli, servicoId: sv.id, servicoNome: sv.nome,
     adicionais: ads.map((a) => a.id), adicionaisNomes: ads.map((a) => a.nome), data, hora, duracao, valor, pago: "nao", status: "agendado",
     fidelidade: sv.fidelidade, criadoEm: new Date().toISOString(), expira: new Date(Date.now() + validade * 60000).toISOString(),
     formato, tamanho, obs: String(b.obs ?? "").trim().slice(0, 500), origem: "site",
@@ -45,5 +77,5 @@ export async function POST(req: Request) {
   const { data: r, error } = await db().rpc("book_appointment", { p: ag });
   if (error) return err("Não foi possível reservar. Tente novamente.", 500);
   if (r === "conflict") return err("Esse horário acabou de ser reservado. Escolha outro.", 409);
-  return json({ ok: true, agendamento: ag });
+  return json({ ok: true, agendamento: ag, ...(sessao ? { session: sessao } : {}) }, { cookie });
 }
