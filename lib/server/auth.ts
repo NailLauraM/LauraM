@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac, randomBytes, scrypt as _scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, scrypt as _scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { db } from "./db";
 
@@ -27,7 +27,7 @@ export async function verifySecret(secret: string, stored: string | null | undef
 }
 
 // ---------- sessão (cookie assinado, httpOnly) ----------
-export type Sess = { role: "admin" | "client"; name: string; phone?: string; exp: number };
+export type Sess = { role: "admin" | "client"; name: string; phone?: string; /** versão da senha da administradora principal: trocar a senha derruba as sessões antigas */ v?: string; exp: number };
 const COOKIE = "laura_session";
 const secretKey = () => { const s = process.env.SESSION_SECRET; if (!s || s.length < 32) throw new Error("SESSION_SECRET ausente ou curto (mín. 32 caracteres)."); return s; };
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");
@@ -66,10 +66,17 @@ export async function clientePorFone(phone: string): Promise<ClienteRow | null> 
  * e qual é o perfil AGORA. Assim, promover ou rebaixar alguém vale na hora, e um cookie antigo
  * nunca mantém poder de administrador. A administradora principal (Laura) não tem cadastro de cliente.
  */
+/** Impressão curta do hash atual da senha da administradora (muda quando a senha muda). */
+export async function versaoAdmin(): Promise<string | null> {
+  const { data } = await db().from("admin_auth").select("hash").eq("id", true).maybeSingle();
+  const h = (data as { hash?: string } | null)?.hash;
+  return h ? createHash("sha256").update(h).digest("hex").slice(0, 16) : null;
+}
+
 export async function sessaoAtual(req: Pick<Request, "headers">): Promise<Sess | null> {
   const s = readSession(req);
   if (!s) return null;
-  if (s.role === "admin" && !s.phone) return s;
+  if (s.role === "admin" && !s.phone) return s.v && s.v === (await versaoAdmin()) ? s : null;
   if (!s.phone) return null;
   const row = await clientePorFone(s.phone);
   if (!row) return null;
@@ -95,7 +102,20 @@ export async function tooManyAttempts(keys: string[], limite = 8): Promise<boole
 }
 export async function recordFailure(keys: string[]) { await db().from("login_attempts").insert(keys.map((chave) => ({ chave }))); }
 export async function clearFailures(keys: string[]) { await db().from("login_attempts").delete().in("chave", keys); }
-export const clientIp = (req: Request) => (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "ip?";
+/**
+ * IP de quem chamou. Atrás de proxy (nginx/Vercel) NÃO se pode confiar no primeiro valor de X-Forwarded-For:
+ * quem faz a requisição escolhe esse valor. Usa X-Real-IP (que o nginx define como o IP real da conexão)
+ * e, na falta dele, o ÚLTIMO valor de X-Forwarded-For (o que o proxy confiável acrescentou).
+ */
+export const clientIp = (req: Request) => {
+  const real = (req.headers.get("x-real-ip") ?? "").trim();
+  if (real) return real.slice(0, 64);
+  const xff = (req.headers.get("x-forwarded-for") ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  return (xff[xff.length - 1] ?? "ip?").slice(0, 64);
+};
+
+/** Recusa corpos grandes antes de ler (Content-Length). `max` em bytes. */
+export const corpoGrande = (req: Request, max: number) => Number(req.headers.get("content-length") ?? 0) > max;
 
 export const json = (body: unknown, init: ResponseInit & { cookie?: string } = {}) => {
   const h = new Headers(init.headers); if (init.cookie) h.append("Set-Cookie", init.cookie);

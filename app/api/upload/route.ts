@@ -1,4 +1,4 @@
-import { err, isAdmin, json, sameOrigin, sessaoAtual } from "@/lib/server/auth";
+import { corpoGrande, err, isAdmin, json, sameOrigin, sessaoAtual } from "@/lib/server/auth";
 import { configured, db } from "@/lib/server/db";
 
 // Envio de imagens do site (somente a administradora). Aceita apenas JPEG até ~1,5 MB, já reduzido no navegador.
@@ -6,6 +6,7 @@ export async function POST(req: Request) {
   if (!configured()) return err("Serviço indisponível.", 503);
   if (!sameOrigin(req)) return err("Origem não permitida.", 403);
   if (!isAdmin(await sessaoAtual(req))) return err("Acesso negado.", 403);
+  if (corpoGrande(req, 2_500_000)) return err("Imagem grande demais.", 413);
   const { dataUrl } = (await req.json().catch(() => ({}))) as { dataUrl?: string };
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl ?? "");
   if (!m) return err("Imagem inválida.");

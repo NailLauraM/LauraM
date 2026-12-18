@@ -13,4 +13,4 @@ export async function contaLogada(req: Request, escrita: boolean): Promise<{ res
   return { s, row };
 }
 
-export const cookieDe = (s: Sess, nome: string) => makeCookie({ role: s.role, name: nome.split(" ")[0], phone: s.phone }, s.role === "admin" ? 7 : 30);
+export const cookieDe = (s: Sess, nome: string) => makeCookie({ role: s.role, name: nome.split(" ")[0], phone: s.phone, v: s.v }, s.role === "admin" ? 7 : 30);
