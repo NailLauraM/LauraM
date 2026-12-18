@@ -1,4 +1,4 @@
-import { clearFailures, clientIp, err, json, makeCookie, normalizeBirth, onlyDigits, recordFailure, sameOrigin, tooManyAttempts, verifySecret, versaoAdmin } from "@/lib/server/auth";
+import { clearFailures, clientePorFone, clientIp, err, json, makeCookie, normalizeBirth, onlyDigits, recordFailure, sameOrigin, tooManyAttempts, verifySecret, versaoAdmin } from "@/lib/server/auth";
 import { configured, db } from "@/lib/server/db";
 
 const clean = (v: unknown) => String(v ?? "").normalize("NFKC").replace(/[​-‍﻿]/g, "").trim();
@@ -51,13 +51,12 @@ export async function POST(req: Request) {
   }
 
   if (phone.length < 10) { await recordFailure(keys); return err("Usuário ou senha incorretos.", 401); }
-  const { data: rows } = await db().from("records").select("data, secret, perfil").eq("collection", "clientes");
-  const row = ((rows ?? []) as { data: Record<string, string>; secret: string | null; perfil: string }[]).find((r) => onlyDigits(r.data.whatsapp) === phone);
+  const row = (await clientePorFone(phone)) as Row | null;
   // senha nova (criada pela recuperação) é conferida como digitada; a antiga é a data de nascimento
   const ok = (await verifySecret(pw, row?.secret)) || (normalizeBirth(pw) !== pw && (await verifySecret(normalizeBirth(pw), row?.secret)));
   if (!row || !ok) { await recordFailure(keys); return err("Usuário ou senha incorretos.", 401); }
   await clearFailures([keys[0]]);
-  return sessao(row, phone);
+  return sessao(row, canonFone(String(row.data.whatsapp ?? "")));
 }
 
 type Row = { data: Record<string, string>; secret: string | null; perfil: string };
