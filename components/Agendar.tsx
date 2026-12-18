@@ -6,7 +6,7 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { AnimatePresence, motion } from "framer-motion";
 import { type Session, SESSION_EVENT, getSession, setSession } from "@/lib/auth";
-import { maskPhone } from "@/lib/mask";
+import { fmtDur, maskPhone } from "@/lib/mask";
 import { refreshData } from "@/lib/data";
 import {
   type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings, DIAS, K, MESES, TODOS_HORARIOS, addDays, brl, precoFinal, temPromo, ordenarServicos, defaultAdicionais, defaultServicos, defaultSettings,
@@ -278,7 +278,7 @@ export default function Agendar() {
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 {s.foto && /* eslint-disable-next-line @next/next/no-img-element */ <img src={s.foto} alt={s.nome} loading="lazy" className="h-20 w-20 shrink-0 rounded-2xl object-cover" />}
-                <div className="min-w-0"><p className="font-bold text-cocoa">{s.nome}</p><p className="text-sm text-cocoa/80">{s.duracao} min{temPromo(s) ? "" : ` · ${brl(s.preco)}`}</p>
+                <div className="min-w-0"><p className="font-bold text-cocoa">{s.nome}</p><p className="text-sm text-cocoa/80">{fmtDur(s.duracao)}{temPromo(s) ? "" : ` · ${brl(s.preco)}`}</p>
                   {s.descricao && <p className="mt-1 whitespace-pre-line text-sm text-cocoa/70">{s.descricao}</p>}
                   {temPromo(s) && <><p className="text-sm text-cocoa/60 line-through">{brl(s.preco)}</p><p className="text-base font-extrabold text-cocoa">{brl(precoFinal(s))}</p></>}</div></div>
               <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${sel ? "border-cocoa bg-cocoa text-white" : "border-cocoa/40"}`}>{sel && <Icon name="check" className="h-3.5 w-3.5" />}</span>
@@ -300,7 +300,7 @@ export default function Agendar() {
       {err && <p role="alert" className="text-sm font-semibold text-rose-700">{err}</p>}
       {data && (
         <div>
-          <h2 className="mb-2 text-base font-bold text-cocoa">Horários disponíveis ({dur} min de atendimento)</h2>
+          <h2 className="mb-2 text-base font-bold text-cocoa">Horários disponíveis ({fmtDur(dur)} de atendimento)</h2>
           {livres.length === 0 ? <p className={`${card} p-4 text-sm text-cocoa/80`}>Sem horários neste dia. Escolha outra data.</p> : null}
           <div className="grid grid-cols-4 gap-2">
             {TODOS_HORARIOS.map((h) => { const ok = livres.includes(h); return (
@@ -358,7 +358,7 @@ export default function Agendar() {
       <div className={`${card} space-y-1.5 p-4 text-sm text-cocoa`}>
         <p className="text-xs font-bold uppercase tracking-wider text-cocoa/70">Resumo</p>
         <p><b>{sv?.nome}</b>{adsSel.length ? ` + ${adsSel.map((a) => a.nome).join(", ")}` : ""}</p>
-        <p>{data && `${fmtDate(data)} às ${hora}`} · {dur} min</p>
+        <p>{data && `${fmtDate(data)} às ${hora}`} · {fmtDur(dur)}</p>
         <p>Unha {formato.toLowerCase()} · tamanho: {tamanho.toLowerCase()}</p>
         <p className="pt-1 text-base font-extrabold">Total {brl(total)} · sinal {brl(sinalDe(total))}</p>
       </div>

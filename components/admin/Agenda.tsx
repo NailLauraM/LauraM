@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { type Adicional, type Agendamento, type Bloqueio, type Servico, DIAS, K, MESES, addDays, brl, precoFinal, temPromo, ordenarServicos, defaultAdicionais, defaultServicos, dow, fmtDate, num, slotsDoDia, todayISO, uid, useList } from "@/lib/data";
 import { onlyDigits } from "@/lib/auth";
-import { moneyToMask } from "@/lib/mask";
+import { fmtDur, moneyToMask } from "@/lib/mask";
 import { useClients } from "./Clientes";
 import { Btn, Card, Empty, Field, Icon, Sheet, Title, inp, useConfirm, DateField, MoneyInput, PhoneInput } from "./ui";
 
@@ -95,7 +95,7 @@ export default function Agenda() {
           {byDay(day).length === 0 ? <Empty>Nenhum agendamento neste dia.</Empty> : byDay(day).map((a) => (
             <button key={a.id} onClick={() => { setDet(a); setRe(null); }} className="flex w-full items-center gap-3 rounded-2xl bg-white/75 p-3 text-left ring-1 ring-cocoa/5">
               <span className="grid h-12 w-16 shrink-0 place-items-center rounded-xl bg-cocoa text-sm font-bold text-white">{a.hora}</span>
-              <span className="min-w-0 flex-1"><span className="block truncate font-bold text-cocoa">{a.clienteNome}</span><span className="block truncate text-sm text-cocoa/80">{a.servicoNome} · {a.duracao} min</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-bold text-cocoa">{a.clienteNome}</span><span className="block truncate text-sm text-cocoa/80">{a.servicoNome} · {fmtDur(a.duracao)}</span></span>
               <span className="shrink-0 text-right text-sm font-semibold text-cocoa">{brl(a.valor)}<span className="block text-[11px] font-medium text-cocoa/75">{a.status === "concluido" ? "Concluído" : a.pago === "total" ? "Pago" : a.pago === "sinal" ? "Sinal pago" : "Sem pagamento"}</span></span>
             </button>
           ))}
@@ -154,12 +154,12 @@ export default function Agenda() {
             <Field label="WhatsApp"><PhoneInput value={novo.whats} onChange={(v) => upd({ whats: v })} /></Field></div>}
           {ativos.length === 0 ? <Empty>Cadastre um serviço primeiro, na aba Serviços.</Empty> : <>
             <Field label="Serviço"><select className={inp} value={novo.servicoId} onChange={(e) => upd({ servicoId: e.target.value, hora: "" })}>
-              {ativos.map((s) => <option key={s.id} value={s.id}>{s.nome} · {temPromo(s) ? `${brl(precoFinal(s))} (promo)` : brl(s.preco)} · {s.duracao} min</option>)}</select></Field>
+              {ativos.map((s) => <option key={s.id} value={s.id}>{s.nome} · {temPromo(s) ? `${brl(precoFinal(s))} (promo)` : brl(s.preco)} · {fmtDur(s.duracao)}</option>)}</select></Field>
             {adicionais.length > 0 && <Field label="Adicionais"><div className="flex flex-wrap gap-2">{adicionais.map((a) => (
               <label key={a.id} className={`cursor-pointer rounded-full px-3.5 py-2 text-sm font-semibold ${novo.ads.includes(a.id) ? "bg-cocoa text-white" : "bg-sand text-cocoa"}`}>
                 <input type="checkbox" className="sr-only" checked={novo.ads.includes(a.id)} onChange={() => upd({ ads: novo.ads.includes(a.id) ? novo.ads.filter((x) => x !== a.id) : [...novo.ads, a.id], hora: "" })} />{a.nome} (+{brl(a.preco)})</label>))}</div></Field>}
             <Field label="Data"><DateField value={novo.data} min={todayISO()} onChange={(v) => upd({ data: v || novo.data, hora: "" })} /></Field>
-            <Field label={`Horário (${dur} min)`}>
+            <Field label={`Horário (${fmtDur(dur)})`}>
               {blocked(novo.data) ? <p className="rounded-2xl bg-rose-50 p-3 text-sm text-rose-900">Data bloqueada. Escolha outro dia.</p> : slots.length === 0 ? <p className="rounded-2xl bg-sand p-3 text-sm text-cocoa/85">Sem horários livres neste dia.</p> : (
                 <div className="grid grid-cols-4 gap-2">{slots.map((h) => <button type="button" key={h} onClick={() => upd({ hora: h })} className={`rounded-xl py-2 text-sm font-semibold ${novo.hora === h ? "bg-cocoa text-white" : "bg-sand text-cocoa"}`}>{h}</button>)}</div>)}
             </Field>
@@ -200,7 +200,7 @@ export default function Agenda() {
               <p className="text-base font-bold">{DIAS[dow(det.data)]}, {fmtDate(det.data)} às {det.hora}</p>
               {det.status === "agendado" && !re && <Btn kind="soft" onClick={() => { setErr(""); setRe({ data: det.data, hora: det.hora }); }}>Reagendar</Btn>}
             </div>
-            <p className="text-sm text-cocoa/80">Duração: {det.duracao} min</p>
+            <p className="text-sm text-cocoa/80">Duração: {fmtDur(det.duracao)}</p>
             {re && <div className="mt-3 space-y-3 border-t border-cocoa/10 pt-3">
               <Field label="Nova data"><DateField value={re.data} min={todayISO()} onChange={(v) => setRe({ data: v || re.data, hora: "" })} /></Field>
               <Field label="Novo horário">
