@@ -86,7 +86,7 @@ export default function Servicos() {
 
   const saveSv = () => {
     if (!sv || !sv.nome.trim()) return;
-    const { _p, _promo, ...s } = sv; const preco = num(_p); const pr = num(_promo); const item: Servico = { ...s, preco, promo: pr > 0 && pr < preco ? pr : undefined };
+    const { _p, _promo, ...s } = sv; const descricao = (s.descricao ?? "").trim() || undefined; const preco = num(_p); const pr = num(_promo); const item: Servico = { ...s, descricao, preco, promo: pr > 0 && pr < preco ? pr : undefined };
     // serviço novo entra no fim da lista
     setServicos((l) => (l.some((x) => x.id === item.id) ? l.map((x) => (x.id === item.id ? item : x)) : [...l, { ...item, ordem: Math.max(-1, ...l.map((x) => x.ordem ?? -1), l.length - 1) + 1 }]));
     setSv(null);
@@ -149,6 +149,7 @@ export default function Servicos() {
       <Sheet open={!!sv} onClose={() => setSv(null)} title="Serviço" footer={<><Btn kind="soft" className="flex-1" onClick={() => setSv(null)}>Cancelar</Btn><Btn className="flex-1" onClick={saveSv}>Salvar</Btn></>}>
         {sv && <>
           <Field label="Nome do serviço *"><input className={inp} value={sv.nome} onChange={(e) => setSv({ ...sv, nome: e.target.value })} /></Field>
+          <Field label="Descrição" hint="Opcional. Breve texto do que está incluído; a cliente lê ao escolher o serviço."><textarea className={inp} rows={3} maxLength={300} value={sv.descricao ?? ""} onChange={(e) => setSv({ ...sv, descricao: e.target.value })} /></Field>
           <FotoCampo foto={sv.foto} onChange={(foto) => setSv({ ...sv, foto })} />
           <div className="grid grid-cols-2 gap-3">
             <Field label="Valor (R$)"><MoneyInput value={sv._p} onChange={(v) => setSv({ ...sv, _p: v })} /></Field>
