@@ -1,4 +1,4 @@
-import { err, isAdmin, json, sameOrigin, sessaoAtual } from "@/lib/server/auth";
+import { corpoGrande, err, isAdmin, json, recordFailure, sameOrigin, sessaoAtual, tooManyAttempts } from "@/lib/server/auth";
 import { configured, db } from "@/lib/server/db";
 import { contaLogada } from "@/lib/server/conta";
 
@@ -29,6 +29,7 @@ function lerJpeg(dataUrl: unknown): Buffer | null {
 }
 
 export async function POST(req: Request) {
+  if (corpoGrande(req, 700_000)) return err("Imagem grande demais.", 413);
   if (await principal(req)) {
     const { dataUrl } = (await req.json().catch(() => ({}))) as { dataUrl?: string };
     const bytes = lerJpeg(dataUrl);
@@ -45,6 +46,9 @@ export async function POST(req: Request) {
   }
   const c = await contaLogada(req, true);
   if ("resp" in c) return c.resp;
+  const limite = `foto:${c.row.id}`; // no máximo 10 envios por 15 min por cliente (evita encher o armazenamento)
+  if (await tooManyAttempts([limite], 10)) return err("Muitos envios de foto. Tente novamente em alguns minutos.", 429);
+  await recordFailure([limite]);
   const { dataUrl } = (await req.json().catch(() => ({}))) as { dataUrl?: string };
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl ?? "");
   if (!m) return err("Imagem inválida.");

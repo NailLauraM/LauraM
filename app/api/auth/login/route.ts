@@ -1,4 +1,4 @@
-import { clearFailures, clientIp, err, json, makeCookie, normalizeBirth, onlyDigits, recordFailure, sameOrigin, tooManyAttempts, verifySecret } from "@/lib/server/auth";
+import { clearFailures, clientIp, err, json, makeCookie, normalizeBirth, onlyDigits, recordFailure, sameOrigin, tooManyAttempts, verifySecret, versaoAdmin } from "@/lib/server/auth";
 import { configured, db } from "@/lib/server/db";
 
 const clean = (v: unknown) => String(v ?? "").normalize("NFKC").replace(/[​-‍﻿]/g, "").trim();
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     if (!data) return err("A senha da administradora ainda não foi definida. Use a página /admin/configurar.", 409);
     if (!(await verifySecret(pw, (data as { hash: string }).hash))) { await recordFailure(keys); return err("Usuário ou senha incorretos.", 401); }
     await clearFailures([keys[0]]);
-    return json({ session: { role: "admin", name: "Laura" } }, { cookie: makeCookie({ role: "admin", name: "Laura" }, 7) });
+    return json({ session: { role: "admin", name: "Laura" } }, { cookie: makeCookie({ role: "admin", name: "Laura", v: (await versaoAdmin()) ?? undefined }, 7) });
   }
 
   if (porNome) {

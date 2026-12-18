@@ -2,7 +2,7 @@ import { clientIp, clientePorFone, err, json, makeCookie, onlyDigits, recordFail
 import { campoDuplicado } from "@/lib/server/clientes";
 import { configured, db } from "@/lib/server/db";
 import { expirarReservas, listar, type Rec } from "@/lib/server/records";
-import { defaultSettings, precoFinal, slotsDoDia, type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings } from "@/lib/domain";
+import { addDays, defaultSettings, precoFinal, slotsDoDia, todayISO, type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings } from "@/lib/domain";
 
 const FORMATOS = ["Quadrada", "Almond", "Stiletto"];
 const TAMANHOS = ["Decidir no atendimento", "Curto", "Médio", "Longo", "Extra longo"];
@@ -59,6 +59,9 @@ export async function POST(req: Request) {
   const ads = (adicionais as unknown as Adicional[]).filter((a) => adIds.includes(a.id));
   const data = String(b.data ?? ""), hora = String(b.hora ?? "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !/^\d{2}:\d{2}$/.test(hora)) return err("Data ou horário inválidos.");
+  // data precisa existir de verdade (sem 2026-13-45), não ser passada e ficar dentro de 1 ano
+  const dt = new Date(data + "T12:00:00Z");
+  if (isNaN(dt.getTime()) || dt.toISOString().slice(0, 10) !== data || data < todayISO() || data > addDays(todayISO(), 365)) return err("Escolha uma data válida.");
   const duracao = sv.duracao + ads.reduce((t, a) => t + a.duracao, 0);
   const valor = precoFinal(sv) + ads.reduce((t, a) => t + a.preco, 0);
   if (!slotsDoDia(data, duracao, agenda as unknown as Agendamento[], bloqueios as unknown as Bloqueio[]).includes(hora)) return err("Esse horário não está mais disponível. Escolha outro.", 409);
