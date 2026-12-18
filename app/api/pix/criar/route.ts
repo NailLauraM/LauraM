@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     method: "POST",
     headers: { Authorization: `Bearer ${mpToken()}`, "Content-Type": "application/json", "X-Idempotency-Key": `laura-${a.id}` },
     body: JSON.stringify({
-      transaction_amount: sinal, description: `Sinal - ${a.servicoName ?? a.servicoNome}`, payment_method_id: "pix",
+      transaction_amount: sinal, description: `Sinal - ${a.servicoNome}`, payment_method_id: "pix",
       payer: { email: String(cli?.email ?? "cliente@exemplo.com") }, external_reference: a.id,
       date_of_expiration: mpDate(new Date(String(a.expira))),
       notification_url: process.env.SITE_URL ? `${process.env.SITE_URL}/api/pix/webhook` : undefined,
