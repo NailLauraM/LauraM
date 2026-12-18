@@ -1,10 +1,10 @@
 "use client";
 import { useRef, useState } from "react";
 import { type Adicional, type Servico, K, brl, precoFinal, temPromo, defaultAdicionais, defaultServicos, num, ordenarServicos, uid, useList } from "@/lib/data";
-import { moneyToMask } from "@/lib/mask";
+import { fmtDur, moneyToMask } from "@/lib/mask";
 import { sendDataUrl } from "@/lib/photos";
 import CropFoto from "../CropFoto";
-import { Btn, Card, Empty, Field, Icon, Sheet, Title, inp, useConfirm, MoneyInput } from "./ui";
+import { Btn, Card, Empty, Field, Icon, Sheet, Title, inp, useConfirm, MoneyInput, DurInput } from "./ui";
 
 /** Campo de foto do serviço/adicional: envia ao servidor (somente JPEG já reduzido, validado lá) e guarda a URL. */
 function FotoCampo({ foto, onChange }: { foto?: string; onChange: (url: string | undefined) => void }) {
@@ -114,7 +114,7 @@ export default function Servicos() {
                     className="-ml-1 grid h-11 w-8 shrink-0 cursor-grab select-none place-items-center rounded-lg text-xl leading-none text-cocoa/60 active:cursor-grabbing focus-visible:outline-2">⠿</button>
                   {s.foto && /* eslint-disable-next-line @next/next/no-img-element */ <img src={s.foto} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />}
                   <div className="min-w-0 flex-1 basis-32"><p className="break-words font-bold leading-snug text-cocoa">{s.nome}</p>
-                    <p className="text-sm text-cocoa/80">{temPromo(s) ? <><s className="text-cocoa/60">{brl(s.preco)}</s> <b>{brl(precoFinal(s))}</b></> : brl(s.preco)} · {s.duracao} min</p>
+                    <p className="text-sm text-cocoa/80">{temPromo(s) ? <><s className="text-cocoa/60">{brl(s.preco)}</s> <b>{brl(precoFinal(s))}</b></> : brl(s.preco)} · {fmtDur(s.duracao)}</p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
                       {s.fidelidade && <span className="rounded-full bg-beige/70 px-2.5 py-1 text-cocoa">Cartão fidelidade</span>}
                       {!s.ativo && <span className="rounded-full bg-sand px-2.5 py-1 text-cocoa/85">Inativo</span>}
@@ -136,7 +136,7 @@ export default function Servicos() {
             {adicionais.map((a) => (
               <li key={a.id}><Card><div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {a.foto && /* eslint-disable-next-line @next/next/no-img-element */ <img src={a.foto} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />}
-                <div className="min-w-0 flex-1 basis-32"><p className="break-words font-bold leading-snug text-cocoa">{a.nome}</p><p className="text-sm text-cocoa/80">+ {brl(a.preco)} · {a.duracao} min</p></div>
+                <div className="min-w-0 flex-1 basis-32"><p className="break-words font-bold leading-snug text-cocoa">{a.nome}</p><p className="text-sm text-cocoa/80">+ {brl(a.preco)} · {fmtDur(a.duracao)}</p></div>
                 <div className="ml-auto flex shrink-0 gap-1.5">
                   <Btn kind="soft" onClick={() => setAd({ ...a, _p: moneyToMask(a.preco) })}>Editar</Btn>
                   <Btn kind="danger" onClick={() => ask({ title: `Excluir o adicional "${a.nome}"?`, onYes: () => setAdicionais((l) => l.filter((x) => x.id !== a.id)) })}><Icon name="trash" className="h-4 w-4" /></Btn>
@@ -151,10 +151,8 @@ export default function Servicos() {
           <Field label="Nome do serviço *"><input className={inp} value={sv.nome} onChange={(e) => setSv({ ...sv, nome: e.target.value })} /></Field>
           <Field label="Descrição" hint="Opcional. Breve texto do que está incluído; a cliente lê ao escolher o serviço."><textarea className={inp} rows={3} maxLength={300} value={sv.descricao ?? ""} onChange={(e) => setSv({ ...sv, descricao: e.target.value })} /></Field>
           <FotoCampo foto={sv.foto} onChange={(foto) => setSv({ ...sv, foto })} />
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Valor (R$)"><MoneyInput value={sv._p} onChange={(v) => setSv({ ...sv, _p: v })} /></Field>
-            <Field label="Duração (min)"><input className={inp} inputMode="numeric" value={sv.duracao} onChange={(e) => setSv({ ...sv, duracao: Math.max(0, parseInt(e.target.value) || 0) })} /></Field>
-          </div>
+          <Field label="Valor (R$)"><MoneyInput value={sv._p} onChange={(v) => setSv({ ...sv, _p: v })} /></Field>
+          <Field label="Duração"><DurInput value={sv.duracao} onChange={(duracao) => setSv({ ...sv, duracao })} /></Field>
           <Field label="Valor promocional (R$)" hint="Opcional. Deve ser menor que o valor; a cliente vê o valor original riscado e este embaixo."><MoneyInput value={sv._promo} onChange={(v) => setSv({ ...sv, _promo: v })} /></Field>
           <label className="flex items-center gap-2.5 rounded-2xl bg-sand/70 p-3 text-sm font-semibold text-cocoa">
             <input type="checkbox" className="h-5 w-5 accent-[#4a321e]" checked={sv.fidelidade} onChange={(e) => setSv({ ...sv, fidelidade: e.target.checked })} />Enquadra no cartão fidelidade?
@@ -168,10 +166,8 @@ export default function Servicos() {
         {ad && <>
           <Field label="Nome do adicional *"><input className={inp} value={ad.nome} onChange={(e) => setAd({ ...ad, nome: e.target.value })} /></Field>
           <FotoCampo foto={ad.foto} onChange={(foto) => setAd({ ...ad, foto })} />
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Valor (R$)"><MoneyInput value={ad._p} onChange={(v) => setAd({ ...ad, _p: v })} /></Field>
-            <Field label="Duração (min)"><input className={inp} inputMode="numeric" value={ad.duracao} onChange={(e) => setAd({ ...ad, duracao: Math.max(0, parseInt(e.target.value) || 0) })} /></Field>
-          </div>
+          <Field label="Valor (R$)"><MoneyInput value={ad._p} onChange={(v) => setAd({ ...ad, _p: v })} /></Field>
+          <Field label="Duração"><DurInput value={ad.duracao} onChange={(duracao) => setAd({ ...ad, duracao })} /></Field>
         </>}
       </Sheet>
       {confirmNode}

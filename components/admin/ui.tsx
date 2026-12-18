@@ -169,6 +169,20 @@ export function DateField({ value, onChange, min, max, className = "" }: { value
 }
 
 /** Dinheiro com máscara. value é o texto mascarado (ex.: 1.234,56). */
+/** Duração em horas + minutos; o valor guardado continua em minutos. */
+export function DurInput({ value, onChange }: { value: number; onChange: (min: number) => void }) {
+  const h = Math.floor((value || 0) / 60), m = (value || 0) % 60;
+  const num = (v: string) => Math.max(0, parseInt(v.replace(/\D/g, "")) || 0);
+  return (
+    <div className="flex items-center gap-2">
+      <input aria-label="Horas" className={inp} inputMode="numeric" value={h} onChange={(e) => onChange(num(e.target.value) * 60 + m)} />
+      <span className="text-sm font-semibold text-cocoa">h</span>
+      <input aria-label="Minutos" className={inp} inputMode="numeric" value={m} onChange={(e) => onChange(h * 60 + Math.min(59, num(e.target.value)))} />
+      <span className="text-sm font-semibold text-cocoa">min</span>
+    </div>
+  );
+}
+
 export function MoneyInput({ value, onChange, placeholder = "0,00", className = "" }: { value: string; onChange: (v: string) => void; placeholder?: string; className?: string }) {
   return <input className={`${inp} ${className}`} inputMode="numeric" placeholder={placeholder} value={value} aria-label="Valor em reais" onChange={(e) => onChange(maskMoney(e.target.value))} />;
 }
