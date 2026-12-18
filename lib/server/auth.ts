@@ -52,11 +52,14 @@ export function readSession(req: Pick<Request, "headers">): Sess | null {
 export const isAdmin = (s: Sess | null) => s?.role === "admin";
 
 export type ClienteRow = { id: string; data: Record<string, unknown>; secret: string | null; perfil: "cliente" | "admin" };
-/** Busca o cadastro pelo celular (só dígitos). */
+/** Busca o cadastro pelo celular (só dígitos). Usa a função SQL (índice); se a migração ainda não foi aplicada, cai na busca antiga. */
 export async function clientePorFone(phone: string): Promise<ClienteRow | null> {
   if (!phone) return null;
   const canon = (v: string) => { const d = onlyDigits(v); return (d.length === 12 || d.length === 13) && d.startsWith("55") ? d.slice(2) : d; }; // +55 85 9... = 85 9...
   const alvo = canon(phone);
+  if (!alvo) return null;
+  const rpc = await db().rpc("cliente_por_fone", { p: alvo });
+  if (!rpc.error) return ((rpc.data ?? []) as ClienteRow[])[0] ?? null;
   const { data } = await db().from("records").select("id, data, secret, perfil").eq("collection", "clientes");
   return ((data ?? []) as ClienteRow[]).find((r) => canon(String(r.data.whatsapp ?? "")) === alvo) ?? null;
 }
