@@ -15,32 +15,35 @@ export async function POST(req: Request) {
   try { b = await req.json(); } catch { return err("Dados inválidos."); }
   const id = clean(b.id), pw = clean(b.password);
   if (!id || !pw || id.length > 80 || pw.length > 80) return err("Usuário ou senha incorretos.", 401);
-  const isAdminLogin = id.toLowerCase() === "laura";
+  const isLaura = id.toLowerCase() === "laura"; // "Laura" tenta primeiro a senha da administradora; se não for, vale como nome de cliente
   const phone = onlyDigits(id);
   // usuário = nome do cadastro (letras); usuário numérico = celular (forma antiga)
-  const porNome = !isAdminLogin && !/^[\d\s()+.-]*$/.test(id);
+  const porNome = !/^[\d\s()+.-]*$/.test(id);
   const nomeKey = fold(id);
-  const keys = [`login:${isAdminLogin ? "admin" : porNome ? "n:" + nomeKey : phone}`, `ip:${clientIp(req)}`];
-  if (await tooManyAttempts(keys)) return err("Muitas tentativas. Aguarde 15 minutos e tente de novo.", 429);
+  const ip = clientIp(req);
+  // O bloqueio é por nome + IP (e por IP): errar a senha não bloqueia as outras pessoas com o mesmo nome.
+  // Um teto bem mais alto por nome, somando todos os IPs, trava ataque espalhado sem prender as clientes.
+  const alvo = isLaura ? "admin" : porNome ? "n:" + nomeKey : phone;
+  const keys = [`login:${alvo}:${ip}`, `ip:${ip}`, `login-total:${alvo}`];
+  if ((await tooManyAttempts(keys.slice(0, 2))) || (await tooManyAttempts([keys[2]], 60))) return err("Muitas tentativas. Aguarde 15 minutos e tente de novo.", 429);
 
-  if (isAdminLogin) {
+  if (isLaura) {
     const { data } = await db().from("admin_auth").select("hash").eq("id", true).maybeSingle();
-    if (!data) return err("A senha da administradora ainda não foi definida. Use a página /admin/configurar.", 409);
-    if (!(await verifySecret(pw, (data as { hash: string }).hash))) { await recordFailure(keys); return err("Usuário ou senha incorretos.", 401); }
-    await clearFailures([keys[0]]);
-    return json({ session: { role: "admin", name: "Laura" } }, { cookie: makeCookie({ role: "admin", name: "Laura", v: (await versaoAdmin()) ?? undefined }, 7) });
+    if (data && (await verifySecret(pw, (data as { hash: string }).hash))) {
+      await clearFailures([keys[0]]);
+      return json({ session: { role: "admin", name: "Laura" } }, { cookie: makeCookie({ role: "admin", name: "Laura", v: (await versaoAdmin()) ?? undefined }, 7) });
+    }
+    if (!data && !porNome) return err("A senha da administradora ainda não foi definida. Use a página /admin/configurar.", 409);
   }
 
   if (porNome) {
     const senhaFone = canonFone(pw);
     const { data: rows } = await db().from("records").select("data, secret, perfil").eq("collection", "clientes");
-    const cands = ((rows ?? []) as Row[]).filter((r) => { const n = fold(String(r.data.nome ?? "")); return n === nomeKey || n.split(" ")[0] === nomeKey; }).slice(0, 5);
-    let row: Row | undefined;
-    for (const r of cands) {
-      // senha = celular (só para cliente; perfil de administradora exige a senha própria)
-      const porCelular = r.perfil !== "admin" && senhaFone.length >= 10 && canonFone(String(r.data.whatsapp ?? "")) === senhaFone;
-      const porSenha = (await verifySecret(pw, r.secret)) || (normalizeBirth(pw) !== pw && (await verifySecret(normalizeBirth(pw), r.secret)));
-      if (porCelular || porSenha) { row = r; break; }
+    const cands = ((rows ?? []) as Row[]).filter((r) => { const n = fold(String(r.data.nome ?? "")); return n === nomeKey || n.split(" ")[0] === nomeKey; });
+    // 1º a checagem barata (senha = celular, só para cliente; administradora exige a senha própria); 2º as senhas com hash
+    let row: Row | undefined = cands.find((r) => r.perfil !== "admin" && senhaFone.length >= 10 && canonFone(String(r.data.whatsapp ?? "")) === senhaFone);
+    for (const r of row ? [] : cands.slice(0, 20)) {
+      if ((await verifySecret(pw, r.secret)) || (normalizeBirth(pw) !== pw && (await verifySecret(normalizeBirth(pw), r.secret)))) { row = r; break; }
     }
     if (!row) { await recordFailure(keys); return err("Usuário ou senha incorretos.", 401); }
     await clearFailures([keys[0]]);
