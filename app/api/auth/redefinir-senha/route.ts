@@ -21,11 +21,11 @@ export async function POST(req: Request) {
   if (conta.kind === "admin") {
     const { error } = await db().from("admin_auth").upsert({ id: true, hash, updated_at: new Date().toISOString() });
     if (error) return err("Não foi possível salvar a senha. Peça um novo link.", 500);
-    await clearFailures(["login:admin"]);
+    await clearFailures(["login-total:admin"]);
   } else {
     const { data, error } = await db().from("records").update({ secret: hash }).eq("collection", "clientes").eq("id", conta.ref).select("data");
     if (error || !data?.length) return err("Não foi possível salvar a senha. Peça um novo link.", 500);
-    await clearFailures([`login:${String((data[0] as { data: { whatsapp: string } }).data.whatsapp).replace(/\D/g, "")}`]);
+    await clearFailures([`login-total:${String((data[0] as { data: { whatsapp: string } }).data.whatsapp).replace(/\D/g, "")}`]);
   }
   // invalida qualquer outro link ainda aberto desta conta
   await db().from("password_resets").delete().eq("kind", conta.kind).eq("ref", conta.ref).is("used_at", null);

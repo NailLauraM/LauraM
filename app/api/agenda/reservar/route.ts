@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     if (nome.length < 2) return err("Informe seu nome.");
     if (fone.length < 10 || fone.length > 13) return err("Informe um celular válido com DDD.");
     const ip = `reserva:${clientIp(req)}`;
-    if (await tooManyAttempts([ip], 20)) return err("Muitas tentativas. Tente novamente em alguns minutos.", 429);
+    if (await tooManyAttempts([ip], 10)) return err("Muitas tentativas. Tente novamente em alguns minutos.", 429);
     await recordFailure([ip]);
     let row = await clientePorFone(fone);
     let novo = false;
@@ -53,6 +53,12 @@ export async function POST(req: Request) {
     }
   }
 
+  // no máximo 2 reservas aguardando pagamento por celular (evita travar a agenda sem pagar)
+  const fone = (v: unknown) => { const d = onlyDigits(String(v ?? "")); return (d.length === 12 || d.length === 13) && d.startsWith("55") ? d.slice(2) : d; };
+  if (!(s?.role === "admin") && whatsCli) {
+    const pend = (agenda as unknown as Agendamento[]).filter((a) => a.status === "agendado" && a.pago === "nao" && fone(a.clienteWhats) === fone(whatsCli) && !(a.expira && Date.parse(a.expira) < Date.now()));
+    if (pend.length >= 2) return err("Você já tem reservas aguardando pagamento. Conclua o Pix ou aguarde o prazo para reservar outro horário.", 429);
+  }
   const sv = (servicos as unknown as Servico[]).find((x) => x.id === b.servicoId && x.ativo);
   if (!sv) return err("Serviço indisponível.");
   const adIds = Array.isArray(b.adicionais) ? (b.adicionais as unknown[]).map(String) : [];
