@@ -279,6 +279,7 @@ export default function Agendar() {
               <div className="flex min-w-0 items-center gap-3">
                 {s.foto && /* eslint-disable-next-line @next/next/no-img-element */ <img src={s.foto} alt={s.nome} loading="lazy" className="h-20 w-20 shrink-0 rounded-2xl object-cover" />}
                 <div className="min-w-0"><p className="font-bold text-cocoa">{s.nome}</p><p className="text-sm text-cocoa/80">{s.duracao} min{temPromo(s) ? "" : ` · ${brl(s.preco)}`}</p>
+                  {s.descricao && <p className="mt-1 whitespace-pre-line text-sm text-cocoa/70">{s.descricao}</p>}
                   {temPromo(s) && <><p className="text-sm text-cocoa/60 line-through">{brl(s.preco)}</p><p className="text-base font-extrabold text-cocoa">{brl(precoFinal(s))}</p></>}</div></div>
               <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${sel ? "border-cocoa bg-cocoa text-white" : "border-cocoa/40"}`}>{sel && <Icon name="check" className="h-3.5 w-3.5" />}</span>
             </div>
