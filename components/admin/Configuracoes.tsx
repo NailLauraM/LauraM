@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { type Slide, useCarousel } from "@/lib/carousel";
-import { K, type Settings, defaultSettings, useStore } from "@/lib/data";
+import { DIAS, K, type HorarioDia, type Settings, defaultSettings, horarioPadrao, useStore } from "@/lib/data";
 import { type PhotoKey, sendDataUrl, usePhotos } from "@/lib/photos";
 import { maskPhoneIntl } from "@/lib/mask";
 import FotoPerfil from "../FotoPerfil";
@@ -19,6 +19,8 @@ const slots: { key: PhotoKey; label: string; hint: string; aspecto: number }[] =
 export default function Configuracoes() {
   const [s, setS] = useStore<Settings>(K.settings, defaultSettings);
   const up = (p: Partial<Settings>) => setS({ ...s, ...p });
+  const horarios: HorarioDia[] = Array.from({ length: 7 }, (_, i) => ({ ...horarioPadrao()[i], ...(s.horarios?.[i] ?? {}) }));
+  const setDia = (i: number, p: Partial<HorarioDia>) => up({ horarios: horarios.map((d, k) => (k === i ? { ...d, ...p } : d)) });
   const [ask, confirmNode] = useConfirm();
   const [msg, setMsg] = useState("");
   const { photos, overridden, setPhoto, resetPhoto } = usePhotos();
@@ -46,10 +48,32 @@ export default function Configuracoes() {
 
   return (
     <div className="space-y-8">
-      <Title sub="Contatos, cartão fidelidade e imagens da tela inicial">Configurações</Title>
+      <Title sub="Horário de funcionamento, contatos, cartão fidelidade e imagens da tela inicial">Configurações</Title>
       {msg && <p role="status" className="text-sm font-semibold text-cocoa">{msg}</p>}
 
       <FotoPerfil />
+
+      <Card className="space-y-3">
+        <h2 className="font-bold text-cocoa">Horário de funcionamento</h2>
+        <p className="text-sm text-cocoa/80">Define os horários que a cliente pode escolher ao agendar e os horários livres da sua agenda. Dias fechados não aparecem para reserva.</p>
+        <ul className="space-y-2">
+          {DIAS.map((nome, i) => { const d = horarios[i];
+            return (<li key={nome} className="flex flex-wrap items-center gap-2 rounded-2xl bg-white/60 p-2.5">
+              <label className="flex w-24 items-center gap-2 text-sm font-bold text-cocoa"><input type="checkbox" checked={d.aberto} onChange={(e) => setDia(i, { aberto: e.target.checked })} className="h-5 w-5 accent-[var(--color-cocoa,#4a3426)]" />{nome}</label>
+              {d.aberto ? (<>
+                <input type="time" step={1800} aria-label={`${nome}: abre`} className={`${inp} !w-28`} value={d.abre} onChange={(e) => e.target.value && setDia(i, { abre: e.target.value })} />
+                <span className="text-sm text-cocoa/70">às</span>
+                <input type="time" step={1800} aria-label={`${nome}: fecha`} className={`${inp} !w-28`} value={d.fecha} onChange={(e) => e.target.value && setDia(i, { fecha: e.target.value })} />
+                {d.fecha <= d.abre && <span className="text-xs font-semibold text-rose-700">O fechamento precisa ser depois da abertura.</span>}
+              </>) : <span className="text-sm text-cocoa/70">Fechado</span>}
+            </li>); })}
+        </ul>
+        <button type="button" onClick={() => up({ horarios: horarios.map(() => ({ ...horarios[1] })) })} className="rounded-full bg-sand px-4 py-2 text-sm font-semibold text-cocoa">Copiar o horário de segunda para todos os dias</button>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Pausa (almoço) começa" hint="Deixe vazio para não ter pausa."><input type="time" step={1800} className={inp} value={s.almocoInicio ?? "12:00"} onChange={(e) => up({ almocoInicio: e.target.value })} /></Field>
+          <Field label="Pausa termina"><input type="time" step={1800} className={inp} value={s.almocoFim ?? "13:00"} onChange={(e) => up({ almocoFim: e.target.value })} /></Field>
+        </div>
+      </Card>
 
       <Card className="space-y-3">
         <h2 className="font-bold text-cocoa">Contatos do studio</h2>

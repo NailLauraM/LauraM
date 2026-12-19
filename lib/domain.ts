@@ -30,7 +30,12 @@ export type Settings = {
   mpAmbiente: "teste" | "producao"; descricaoFatura: string;
   /** link para a cliente avaliar o atendimento (ex.: Google Meu Negócio); usado na variável {avaliacao} das mensagens */
   linkAvaliacao: string;
+  /** funcionamento por dia da semana (0 = domingo ... 6 = sábado); ausente = todos os dias, das 8h às 18h */
+  horarios?: HorarioDia[];
+  /** pausa diária (ex.: almoço); vazio = sem pausa */
+  almocoInicio?: string; almocoFim?: string;
 };
+export type HorarioDia = { aberto: boolean; abre: string; fecha: string };
 
 export const defaultSettings: Settings = {
   instagram: "nails.bylauramelo",
@@ -41,6 +46,7 @@ export const defaultSettings: Settings = {
   mpAmbiente: "teste", descricaoFatura: "LAURA NAILS",
   sinalTipo: "percentual", sinalValor: 50, validadeMin: 30, pixContingencia: "",
   linkAvaliacao: "",
+  almocoInicio: "12:00", almocoFim: "13:00",
   textoQr: "Envie o sinal de {valor} via Pix e encaminhe o comprovante para nosso WhatsApp.",
 };
 
@@ -65,22 +71,49 @@ export const K = {
 
 export const horaAgora = () => new Date().toLocaleTimeString("sv-SE", { timeZone: "America/Fortaleza", hour12: false }).slice(0, 5);
 export const TODOS_HORARIOS = Array.from({ length: 20 }, (_, i) => `${String(8 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+export const horarioPadrao = (): HorarioDia[] => Array.from({ length: 7 }, () => ({ aberto: true, abre: "08:00", fecha: "18:00" }));
+
+const toMin = (h: string) => +h.slice(0, 2) * 60 + +h.slice(3);
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const horaOk = (h: unknown): h is string => typeof h === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(h);
+export type Funcionamento = Pick<Settings, "horarios" | "almocoInicio" | "almocoFim">;
+
+/** Abre/fecha e pausa de um dia, conforme as configurações (sem configuração: 8h às 18h com almoço 12h às 13h). */
+export function funcionamentoDoDia(cfg: Funcionamento | undefined, data: string) {
+  const d = cfg?.horarios?.[dow(data)];
+  let abre = 8 * 60, fecha = 18 * 60, aberto = true;
+  if (d) { aberto = d.aberto !== false; if (horaOk(d.abre)) abre = toMin(d.abre); if (horaOk(d.fecha)) fecha = toMin(d.fecha); }
+  if (fecha <= abre) aberto = false;
+  const ini = cfg?.almocoInicio ?? "12:00", fim = cfg?.almocoFim ?? "13:00";
+  const pausa: [number, number] | null = horaOk(ini) && horaOk(fim) && toMin(fim) > toMin(ini) ? [toMin(ini), toMin(fim)] : null;
+  return { aberto, abre, fecha, pausa };
+}
+
+/** Todos os horários (de 30 em 30 min) do dia, do que abre até o que fecha; vazio se fechado. */
+export function horariosDoDia(cfg: Funcionamento | undefined, data: string): string[] {
+  const f = funcionamentoDoDia(cfg, data);
+  if (!f.aberto) return [];
+  const out: string[] = [];
+  for (let m = f.abre; m < f.fecha; m += 30) out.push(hhmm(m));
+  return out;
+}
 
 /** Reservas do site que não foram pagas dentro do prazo deixam de segurar o horário. */
 const segura = (a: Agendamento) => a.status !== "cancelado" && !(a.pago === "nao" && a.expira && Date.parse(a.expira) < Date.now());
 
-export function slotsDoDia(data: string, duracao: number, agenda: Agendamento[], bloqueios: Bloqueio[], ignoreId?: string) {
+export function slotsDoDia(data: string, duracao: number, agenda: Agendamento[], bloqueios: Bloqueio[], ignoreId?: string, cfg?: Funcionamento) {
   if (bloqueios.some((b) => data >= b.inicio && data <= b.fim)) return [];
-  const toMin = (h: string) => +h.slice(0, 2) * 60 + +h.slice(3);
+  const f = funcionamentoDoDia(cfg, data);
+  if (!f.aberto) return [];
   const busy = agenda.filter((a) => a.data === data && segura(a) && a.id !== ignoreId).map((a) => [toMin(a.hora), toMin(a.hora) + a.duracao]);
   const agora = data === todayISO() ? toMin(horaAgora()) : -1;
   const out: string[] = [];
-  for (let m = 8 * 60; m + duracao <= 18 * 60; m += 30) {
+  for (let m = f.abre; m + duracao <= f.fecha; m += 30) {
     const end = m + duracao;
     if (m <= agora) continue;
-    if (m < 13 * 60 && end > 12 * 60) continue; // almoço 12h-13h
+    if (f.pausa && m < f.pausa[1] && end > f.pausa[0]) continue; // pausa (almoço)
     if (busy.some(([s, e]) => m < e && end > s)) continue;
-    out.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+    out.push(hhmm(m));
   }
   return out;
 }

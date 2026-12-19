@@ -10,7 +10,7 @@ import { fmtDur, maskPhone } from "@/lib/mask";
 import { gerarComprovante } from "@/lib/comprovante";
 import { refreshData } from "@/lib/data";
 import {
-  type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings, DIAS, K, MESES, TODOS_HORARIOS, addDays, brl, precoFinal, temPromo, ordenarServicos, defaultAdicionais, defaultServicos, defaultSettings,
+  type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings, DIAS, K, MESES, horariosDoDia, addDays, brl, precoFinal, temPromo, ordenarServicos, defaultAdicionais, defaultServicos, defaultSettings,
   dow, fmtDate, slotsDoDia, todayISO, uid, useList, useSiteLinks, useStore,
 } from "@/lib/data";
 import { Btn, Icon, Sheet, inp } from "./admin/ui";
@@ -131,8 +131,8 @@ export default function Agendar() {
     return () => clearInterval(t);
   }, [phase, appt]);
 
-  const livres = useMemo(() => (data && dur ? slotsDoDia(data, dur, agenda, bloqueios) : []), [data, dur, agenda, bloqueios]);
-  const diaLivre = (d: string) => d >= todayISO() && dur > 0 && slotsDoDia(d, dur, agenda, bloqueios).length > 0;
+  const livres = useMemo(() => (data && dur ? slotsDoDia(data, dur, agenda, bloqueios, undefined, settings) : []), [data, dur, agenda, bloqueios, settings]);
+  const diaLivre = (d: string) => d >= todayISO() && dur > 0 && slotsDoDia(d, dur, agenda, bloqueios, undefined, settings).length > 0;
 
   const payload = pix?.copiaECola ?? "";
   useEffect(() => {
@@ -323,11 +323,11 @@ export default function Agendar() {
           <h2 className="mb-2 text-base font-bold text-cocoa">Horários disponíveis ({fmtDur(dur)} de atendimento)</h2>
           {livres.length === 0 ? <p className={`${card} p-4 text-sm text-cocoa/80`}>Sem horários neste dia. Escolha outra data.</p> : null}
           <div className="grid grid-cols-4 gap-2">
-            {TODOS_HORARIOS.map((h) => { const ok = livres.includes(h); return (
+            {horariosDoDia(settings, data).map((h) => { const ok = livres.includes(h); return (
               <button key={h} type="button" disabled={!ok} onClick={() => setHora(h)} aria-pressed={hora === h}
                 className={`rounded-xl py-2.5 text-sm font-semibold transition ${hora === h ? "bg-cocoa text-white shadow-md" : ok ? "bg-white/80 text-cocoa ring-1 ring-cocoa/10 hover:bg-beige/60" : "indisp"}`}>{h}</button>); })}
           </div>
-          <p className="mt-2 text-xs text-cocoa/70">Horários riscados estão ocupados ou indisponíveis. Almoço das 12h às 13h.</p>
+          <p className="mt-2 text-xs text-cocoa/70">Horários riscados estão ocupados ou indisponíveis.</p>
         </div>
       )}
     </div>,
