@@ -1,3 +1,5 @@
+> **Atalho:** `scripts/setup-vps.sh` faz os passos abaixo sozinho numa VPS Ubuntu 24.04 (rodar como root). Rode uma vez (prepara e cria o `.env`), preencha o `.env`, rode de novo (build, pm2, nginx, cron, HTTPS).
+
 # Subir na VPS (Ubuntu + nginx + pm2)
 
 1. **Pré-requisitos**: Node 20+ (ou o exigido pelo Next), nginx, certbot, pm2. Domínio apontando para a VPS.
