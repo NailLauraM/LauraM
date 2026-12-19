@@ -8,6 +8,14 @@ import { Card, Empty, SelosGrid, Title } from "./ui";
 
 const POR_PAG = 3;
 
+/** Link do WhatsApp da cliente com o aviso de que o cartão fidelidade foi completado. */
+function avisoWhats(nome: string, whats: string, meta: number) {
+  let n = onlyDigits(whats);
+  if (n.length <= 11) n = "55" + n;
+  const msg = `Olá, ${nome.split(" ")[0]}! 💅 Você completou seu cartão fidelidade (${meta} selos) e ganhou uma manutenção gratuita! Me chame aqui para agendarmos o seu horário.`;
+  return `https://api.whatsapp.com/send/?phone=${n}&text=${encodeURIComponent(msg)}&type=phone_number&app_absent=0`;
+}
+
 export default function Fidelidade() {
   const [agenda] = useList<Agendamento>(K.agenda, []);
   const [clients] = useClients();
@@ -57,7 +65,7 @@ export default function Fidelidade() {
               <button type="button" disabled={busy === c.id || n <= 0} onClick={() => definir(c.id, n - 1)} aria-label="Remover um selo" className="grid h-9 w-9 place-items-center rounded-full bg-sand text-lg font-bold text-cocoa disabled:opacity-30">−</button>
               <button type="button" disabled={busy === c.id || n >= meta} onClick={() => definir(c.id, n + 1)} aria-label="Adicionar um selo" className="grid h-9 w-9 place-items-center rounded-full bg-cocoa text-lg font-bold text-white disabled:opacity-30">+</button>
             </div>
-            {completo && <p className="mt-3 rounded-xl bg-cocoa px-3 py-2 text-xs font-bold text-white">Cartão completo! Hora de presentear.</p>}</Card></li>); })}</ul>)}
+            {completo && <a href={avisoWhats(c.nome, c.whatsapp, meta)} target="_blank" rel="noopener noreferrer" className="mt-3 block rounded-xl bg-cocoa px-3 py-2 text-center text-xs font-bold text-white">Cartão completo! Toque para avisar {c.nome.split(" ")[0]} no WhatsApp.</a>}</Card></li>); })}</ul>)}
         {paginas > 1 && (
           <nav aria-label="Paginação" className="mt-4 flex items-center justify-center gap-3">
             <button type="button" disabled={pagAtual === 0} onClick={() => setPag(pagAtual - 1)} className="rounded-full bg-white/70 px-4 py-2 text-sm font-semibold text-cocoa disabled:opacity-30">Anterior</button>

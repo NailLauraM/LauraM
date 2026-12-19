@@ -7,6 +7,7 @@ import QRCode from "qrcode";
 import { AnimatePresence, motion } from "framer-motion";
 import { type Session, SESSION_EVENT, getSession, setSession } from "@/lib/auth";
 import { fmtDur, maskPhone } from "@/lib/mask";
+import { gerarComprovante } from "@/lib/comprovante";
 import { refreshData } from "@/lib/data";
 import {
   type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings, DIAS, K, MESES, TODOS_HORARIOS, addDays, brl, precoFinal, temPromo, ordenarServicos, defaultAdicionais, defaultServicos, defaultSettings,
@@ -178,6 +179,24 @@ export default function Agendar() {
       const el = document.getElementById("pix-copia") as HTMLTextAreaElement | null; el?.select(); setCopied(true); setTimeout(() => setCopied(false), 2500);
     }
   }
+  // Cria a imagem do comprovante e abre o compartilhamento (celular) ou baixa a imagem e abre o WhatsApp (computador).
+  async function enviarComprovante() {
+    if (!appt) return;
+    const texto = `Olá! Segue o comprovante do sinal do meu agendamento de ${appt.servicoNome} em ${fmtDate(appt.data)} às ${appt.hora}. Nome: ${appt.clienteNome}.`;
+    try {
+      const blob = await gerarComprovante({
+        servico: appt.servicoNome, data: fmtDate(appt.data), hora: appt.hora, cliente: appt.clienteNome,
+        valorSinal: brl(pix?.sinal ?? sinalDe(appt.valor)),
+        pagoEm: new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }),
+        codigo: appt.id.slice(-8).toUpperCase(),
+      });
+      const file = new File([blob], "comprovante-laura-m.png", { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: texto }); return; }
+      const url = URL.createObjectURL(blob); const a = document.createElement("a");
+      a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (e) { if ((e as Error)?.name === "AbortError") return; }
+    window.open(wa(texto + " (a imagem do comprovante foi salva no seu aparelho, é só anexar aqui)"), "_blank", "noopener");
+  }
   async function simularPagamento() {
     if (!appt) return;
     await fetch("/api/pix/simular", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ id: appt.id }) });
@@ -254,8 +273,9 @@ export default function Agendar() {
         <h1 className="mt-4 text-2xl font-extrabold text-cocoa">Obrigado, seu pagamento foi confirmado!</h1>
         <p className="mt-2 text-sm text-cocoa/80">Seu horário está reservado: <b>{appt.servicoNome}</b>, {fmtDate(appt.data)} às {appt.hora}.</p>
         <div className="mt-5 space-y-3">
-          <a href={wa(`Olá! Segue o comprovante do sinal do meu agendamento de ${appt.servicoNome} em ${fmtDate(appt.data)} às ${appt.hora}. Nome: ${appt.clienteNome}.`)} target="_blank" rel="noopener noreferrer"
-            className="flex h-14 items-center justify-center gap-2 rounded-full bg-cocoa text-[15px] font-semibold text-white shadow-lg shadow-ink/20"><Icon name="check" className="h-5 w-5" />Enviar comprovante</a>
+          <button type="button" onClick={enviarComprovante}
+            className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-cocoa text-[15px] font-semibold text-white shadow-lg shadow-ink/20"><Icon name="check" className="h-5 w-5" />Enviar comprovante</button>
+          <Link href="/cliente" className="flex h-14 items-center justify-center gap-2 rounded-full bg-sand text-[15px] font-semibold text-cocoa"><Icon name="calendar" className="h-5 w-5" />Meus agendamentos</Link>
           <a href={site.whatsapp} target="_blank" rel="noopener noreferrer" className="flex h-14 items-center justify-center gap-2 rounded-full bg-sand text-[15px] font-semibold text-cocoa"><WhatsAppIcon className="h-5 w-5" />Fale conosco no WhatsApp</a>
           <a href={site.instagram} target="_blank" rel="noopener noreferrer" className="flex h-14 items-center justify-center gap-2 rounded-full bg-sand text-[15px] font-semibold text-cocoa"><InstagramIcon className="h-5 w-5" />Instagram</a>
           <Link href="/" className="block pt-1 text-sm font-semibold text-cocoa underline underline-offset-4">Voltar ao início</Link>
