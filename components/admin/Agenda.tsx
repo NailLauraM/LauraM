@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { type Adicional, type Agendamento, type Bloqueio, type Servico, DIAS, K, MESES, addDays, brl, precoFinal, temPromo, ordenarServicos, defaultAdicionais, defaultServicos, dow, fmtDate, num, slotsDoDia, todayISO, uid, useList } from "@/lib/data";
+import { type Adicional, type Agendamento, type Bloqueio, type Servico, type Settings, defaultSettings, useStore, DIAS, K, MESES, addDays, brl, precoFinal, temPromo, ordenarServicos, defaultAdicionais, defaultServicos, dow, fmtDate, num, slotsDoDia, todayISO, uid, useList } from "@/lib/data";
 import { onlyDigits } from "@/lib/auth";
 import { fmtDur, moneyToMask } from "@/lib/mask";
 import { useClients } from "./Clientes";
@@ -10,6 +10,7 @@ type View = "dia" | "semana" | "mes";
 
 export default function Agenda() {
   const [agenda, setAgenda] = useList<Agendamento>(K.agenda, []);
+  const [settings] = useStore<Settings>(K.settings, defaultSettings);
   const [bloqueios, setBloqueios] = useList<Bloqueio>(K.bloqueios, []);
   const [servicos] = useList<Servico>(K.servicos, defaultServicos);
   const [adicionais] = useList<Adicional>(K.adicionais, defaultAdicionais);
@@ -38,9 +39,9 @@ export default function Agenda() {
   const sv = novo ? servicos.find((s) => s.id === novo.servicoId) : undefined;
   const dur = (sv?.duracao ?? 0) + (novo ? adicionais.filter((a) => novo.ads.includes(a.id)).reduce((t, a) => t + a.duracao, 0) : 0);
   const total = (sv ? precoFinal(sv) : 0) + (novo ? adicionais.filter((a) => novo.ads.includes(a.id)).reduce((t, a) => t + a.preco, 0) : 0);
-  const slots = useMemo(() => (novo && dur ? slotsDoDia(novo.data, dur, agenda, bloqueios) : []), [novo, dur, agenda, bloqueios]);
+  const slots = useMemo(() => (novo && dur ? slotsDoDia(novo.data, dur, agenda, bloqueios, undefined, settings) : []), [novo, dur, agenda, bloqueios, settings]);
 
-  const reSlots = useMemo(() => (re && det ? slotsDoDia(re.data, det.duracao, agenda, bloqueios, det.id) : []), [re, det, agenda, bloqueios]);
+  const reSlots = useMemo(() => (re && det ? slotsDoDia(re.data, det.duracao, agenda, bloqueios, det.id, settings) : []), [re, det, agenda, bloqueios, settings]);
   function reagendar() {
     if (!re || !det) return;
     if (!re.hora) return setErr("Escolha um horário disponível.");

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { precoFinal, slotsDoDia, totalSelos, type Agendamento, type Bloqueio } from "@/lib/domain";
+import { horariosDoDia, precoFinal, slotsDoDia, totalSelos, type Agendamento, type Bloqueio } from "@/lib/domain";
 
 const ag = (o: Partial<Agendamento>): Agendamento => ({
   id: "a", clienteNome: "X", clienteWhats: "85999999999", servicoId: "s", servicoNome: "S", adicionais: [], data: "2026-12-21",
@@ -65,5 +65,26 @@ describe("totalSelos", () => {
     expect(totalSelos(l, 50, 10)).toBe(10);
     expect(totalSelos(l, -9, 10)).toBe(0);
     expect(totalSelos(l, "abc", 10)).toBe(2);
+  });
+});
+
+describe("horário de funcionamento", () => {
+  const dias = Array.from({ length: 7 }, () => ({ aberto: true, abre: "08:00", fecha: "18:00" }));
+  it("dia fechado não tem horários", () => {
+    const h = dias.map((d, i) => (i === 0 ? { ...d, aberto: false } : d));
+    expect(slotsDoDia("2026-12-20", 60, [], [], undefined, { horarios: h })).toEqual([]); // domingo
+    expect(slotsDoDia("2026-12-21", 60, [], [], undefined, { horarios: h }).length).toBeGreaterThan(0);
+  });
+  it("respeita abre e fecha do dia", () => {
+    const h = dias.map((d, i) => (i === 1 ? { aberto: true, abre: "10:00", fecha: "15:00" } : d));
+    const s = slotsDoDia("2026-12-21", 60, [], [], undefined, { horarios: h, almocoInicio: "", almocoFim: "" });
+    expect(s[0]).toBe("10:00");
+    expect(s[s.length - 1]).toBe("14:00");
+    expect(horariosDoDia({ horarios: h }, "2026-12-21")[0]).toBe("10:00");
+  });
+  it("pausa configurável", () => {
+    const s = slotsDoDia("2026-12-21", 60, [], [], undefined, { almocoInicio: "14:00", almocoFim: "15:00" });
+    expect(s).not.toContain("14:00");
+    expect(s).toContain("12:00");
   });
 });

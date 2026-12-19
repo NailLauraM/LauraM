@@ -70,9 +70,9 @@ export async function POST(req: Request) {
   if (isNaN(dt.getTime()) || dt.toISOString().slice(0, 10) !== data || data < todayISO() || data > addDays(todayISO(), 365)) return err("Escolha uma data válida.");
   const duracao = sv.duracao + ads.reduce((t, a) => t + a.duracao, 0);
   const valor = precoFinal(sv) + ads.reduce((t, a) => t + a.preco, 0);
-  if (!slotsDoDia(data, duracao, agenda as unknown as Agendamento[], bloqueios as unknown as Bloqueio[]).includes(hora)) return err("Esse horário não está mais disponível. Escolha outro.", 409);
-
   const settings = { ...defaultSettings, ...((docs.find((d) => d.id === "settings")?.v as Partial<Settings>) ?? {}) };
+  if (!slotsDoDia(data, duracao, agenda as unknown as Agendamento[], bloqueios as unknown as Bloqueio[], undefined, settings).includes(hora)) return err("Esse horário não está mais disponível. Escolha outro.", 409);
+
   const validade = Math.max(30, settings.validadeMin);
   const formato = FORMATOS.includes(String(b.formato)) ? String(b.formato) : "";
   const tamanho = TAMANHOS.includes(String(b.tamanho)) ? String(b.tamanho) : "";
